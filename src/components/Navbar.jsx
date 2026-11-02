@@ -53,13 +53,7 @@ export default function Navbar({ cartCount, onCart, onSearch, onBrowse, darkMode
       <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[74px] max-w-[1440px] items-center justify-between gap-5 px-5 sm:px-8 lg:px-12">
           <Link to="/#home" className="group flex shrink-0 items-center gap-2.5" aria-label="M.S. Enterprises home">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#0f172a] text-sm font-black tracking-tight text-white shadow-sm transition duration-300 group-hover:-rotate-6 group-hover:shadow-lg">
-              M<span className="text-blue-400">.</span>
-            </span>
-            <span className="leading-tight">
-              <span className="block text-[13px] font-extrabold tracking-[0.12em] text-slate-900">M.S</span>
-              <span className="block text-[9px] font-semibold tracking-[0.22em] text-slate-500">ENTERPRISES</span>
-            </span>
+            <img src={darkMode ? '/logo/darktheme.png' : '/logo/ms3.png'} alt="M.S. Enterprises" className="h-12 w-auto max-w-[180px] object-contain" />
           </Link>
 
           <nav className="hidden items-center gap-7 lg:flex">

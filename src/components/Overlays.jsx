@@ -99,6 +99,6 @@ function ShoppingBagIcon() {
 
 export function PageLoader() {
   return <motion.div initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }} className="fixed inset-0 z-[100] grid place-items-center bg-white">
-    <div className="text-center"><motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.45 }} className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#0f172a] text-xl font-black text-white">M<span className="text-blue-400">.</span></motion.div><p className="mt-4 text-[10px] font-bold tracking-[0.24em] text-slate-700">M.S. ENTERPRISES</p><div className="mx-auto mt-4 h-1 w-24 overflow-hidden rounded-full bg-slate-100"><motion.div initial={{ x: '-100%' }} animate={{ x: '0%' }} transition={{ duration: 0.75, ease: 'easeInOut' }} className="h-full rounded-full bg-blue-600" /></div></div>
+    <div className="text-center"><motion.img src="/favicon.svg" alt="M.S. Enterprises" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.45 }} className="mx-auto block h-auto w-40 object-contain" /><div className="mx-auto mt-4 h-1 w-24 overflow-hidden rounded-full bg-slate-100"><motion.div initial={{ x: '-100%' }} animate={{ x: '0%' }} transition={{ duration: 0.75, ease: 'easeInOut' }} className="h-full rounded-full bg-blue-600" /></div></div>
   </motion.div>
 }
