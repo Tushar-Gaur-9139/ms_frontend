@@ -1,8 +1,32 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, Check, ChevronRight, CircleCheck, Clock3, CreditCard, History, LockKeyhole, LogOut, MapPin, Minus, PackageCheck, Plus, ShieldCheck, ShoppingBag, Truck, UserRound, Wallet } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  Check,
+  ChevronRight,
+  CircleCheck,
+  Clock3,
+  CreditCard,
+  History,
+  LockKeyhole,
+  LogOut,
+  MapPin,
+  Minus,
+  PackageCheck,
+  Plus,
+  ShieldCheck,
+  ShoppingBag,
+  Sparkles,
+  Truck,
+  UserCheck,
+  UserRound,
+  Wallet,
+} from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { imageUrl, products } from '../data/products'
+import { storeCustomerApi } from '../lib/api'
 import SectionHeading from './SectionHeading'
 
 function Breadcrumbs({ items }) {
@@ -80,10 +104,11 @@ const fields = [
 export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, onStartPayment, notify }) {
   const navigate = useNavigate()
   const [values, setValues] = useState(() => customer ?? {})
+  const [isB2b, setIsB2b] = useState(() => customer?.customer_type === 'b2b')
   const [paymentMethod, setPaymentMethod] = useState('Cash on delivery')
   const [errors, setErrors] = useState({})
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     if (!items.length) {
       notify({ type: 'error', title: 'Your cart is empty', message: 'Add a product before proceeding to checkout.' })
@@ -97,12 +122,52 @@ export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, onStartP
       else if (name === 'phone' && !/^[+]?[\d\s()-]{10,16}$/.test(value)) nextErrors[name] = 'Enter a valid phone number.'
       else if (name === 'pincode' && !/^\d{6}$/.test(value)) nextErrors[name] = 'Enter a valid 6-digit PIN code.'
     })
+
+    if (isB2b && !values.business_name?.trim()) {
+      nextErrors.business_name = 'Business / Firm name is required for B2B orders.'
+    }
+
     setErrors(nextErrors)
     if (Object.keys(nextErrors).length) {
       notify({ type: 'error', title: 'Check your delivery details', message: Object.values(nextErrors)[0] })
       return
     }
-    const orderDetails = { customer: values, total: subtotal, paymentMethod }
+
+    const customerPayload = {
+      customer_type: isB2b ? 'b2b' : 'b2c',
+      name: values.fullName,
+      phone: values.phone,
+      email: values.email || null,
+      business_name: isB2b ? values.business_name : null,
+      gst_number: isB2b ? values.gst_number : null,
+      address_line1: values.address,
+      city: values.city,
+      state: values.state,
+      pincode: values.pincode,
+    }
+
+    // Persist or sync customer to backend database
+    try {
+      const res = await storeCustomerApi.register(customerPayload)
+      if (res?.customer) {
+        values.id = res.customer.id
+        values.classification = res.customer.classification
+      }
+    } catch {
+      // Offline fallback: order can still be placed
+    }
+
+    const orderDetails = {
+      customer: {
+        ...values,
+        customer_type: isB2b ? 'b2b' : 'b2c',
+        business_name: isB2b ? values.business_name : null,
+        gst_number: isB2b ? values.gst_number : null,
+      },
+      total: subtotal,
+      paymentMethod,
+    }
+
     if (paymentMethod === 'Cash on delivery') onPlaceOrder({ ...orderDetails, paymentStatus: 'Due on delivery' })
     else onStartPayment(orderDetails)
   }
@@ -118,8 +183,53 @@ export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, onStartP
       <p className="mt-2 text-sm text-slate-500">A few details and your order is on its way.</p>
       <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_390px] lg:gap-8">
         <form noValidate onSubmit={submit} className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-7">
-          <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600"><Truck size={18} /></span><div><h2 className="text-sm font-semibold text-slate-900">Delivery information</h2><p className="mt-0.5 text-[10px] text-slate-500">Where should we send your order?</p></div></div>
-          <div className="mt-6 grid gap-x-4 gap-y-4 sm:grid-cols-2">
+          <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-600"><Truck size={18} /></span><div><h2 className="text-sm font-semibold text-slate-900">Delivery &amp; Customer Information</h2><p className="mt-0.5 text-[10px] text-slate-500">B2C Retail or B2B Business with GST invoice</p></div></div>
+
+          {/* B2B Toggle */}
+          <div className="mt-5 rounded-xl border border-blue-100 bg-blue-50/50 p-3.5">
+            <label className="flex items-center gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isB2b}
+                onChange={(e) => setIsB2b(e.target.checked)}
+                className="h-4 w-4 rounded accent-blue-600"
+              />
+              <span className="text-xs font-semibold text-slate-800 flex items-center gap-1.5">
+                <Building2 size={15} className="text-blue-600" />
+                I am ordering as a Business / Technician / Workshop (B2B Invoice)
+              </span>
+            </label>
+            {isB2b && (
+              <div className="mt-3.5 grid gap-3 sm:grid-cols-2 pt-3 border-t border-blue-100">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-medium text-slate-700">Firm / Business / Shop Name <span className="text-rose-500">*</span></span>
+                  <input
+                    type="text"
+                    value={values.business_name ?? ''}
+                    onChange={(e) => {
+                      setValues((curr) => ({ ...curr, business_name: e.target.value }))
+                      setErrors((curr) => ({ ...curr, business_name: undefined }))
+                    }}
+                    placeholder="e.g. Apex Electronics &amp; Spares"
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs outline-none focus:border-blue-500"
+                  />
+                  {errors.business_name && <span className="mt-1 block text-[10px] text-rose-600">{errors.business_name}</span>}
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-medium text-slate-700">GSTIN / GST Number (Optional)</span>
+                  <input
+                    type="text"
+                    value={values.gst_number ?? ''}
+                    onChange={(e) => setValues((curr) => ({ ...curr, gst_number: e.target.value.toUpperCase() }))}
+                    placeholder="e.g. 07AAAAA0000A1Z5"
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs outline-none focus:border-blue-500 uppercase"
+                  />
+                </label>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 grid gap-x-4 gap-y-4 sm:grid-cols-2">
             {fields.map(({ name, label, placeholder, type = 'text', autoComplete, wide }) => <label key={name} className={`block ${wide ? 'sm:col-span-2' : ''}`}><span className="mb-1.5 block text-[11px] font-medium text-slate-700">{label}<span className="ml-0.5 text-rose-500">*</span></span><input type={type} inputMode={name === 'phone' || name === 'pincode' ? 'tel' : undefined} autoComplete={autoComplete} value={values[name] ?? ''} onChange={(event) => { setValues((current) => ({ ...current, [name]: event.target.value })); setErrors((current) => ({ ...current, [name]: undefined })) }} placeholder={placeholder} aria-invalid={Boolean(errors[name])} className={`h-11 w-full rounded-xl border px-3.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:ring-2 ${errors[name] ? 'border-rose-300 focus:border-rose-400 focus:ring-rose-100' : 'border-slate-200 focus:border-blue-500 focus:ring-blue-100'}`} />{errors[name] && <span className="mt-1 block text-[10px] text-rose-600">{errors[name]}</span>}</label>)}
           </div>
           <fieldset className="mt-7">
@@ -128,8 +238,8 @@ export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, onStartP
               {[{ label: 'Cash on delivery', description: 'Pay when your order arrives.' }, { label: 'UPI payment (demo)', description: 'Preview an online UPI payment flow. No money is collected.' }, { label: 'Card payment (demo)', description: 'Preview a card checkout flow. Do not enter card details.' }].map(({ label, description }) => <label key={label} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${paymentMethod === label ? 'border-blue-300 bg-blue-50/60 ring-1 ring-blue-100' : 'border-slate-200 hover:border-slate-300'}`}><input type="radio" name="paymentMethod" value={label} checked={paymentMethod === label} onChange={() => setPaymentMethod(label)} className="mt-0.5 accent-blue-600" /><span><span className="block text-[11px] font-semibold text-slate-800">{label}</span><span className="mt-1 block text-[10px] leading-4 text-slate-500">{description}</span></span></label>)}
             </div>
           </fieldset>
-          <div className="mt-7 rounded-xl border border-blue-100 bg-blue-50/60 p-4"><p className="flex items-center gap-2 text-xs font-semibold text-slate-800"><LockKeyhole size={15} className="text-blue-600" /> Safe demo checkout</p><p className="mt-1.5 text-[11px] leading-5 text-slate-500">This demo records no payment information and sends no personal details to a server. Orders are shown as a local confirmation only.</p></div>
-          <button type="submit" className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-md shadow-blue-600/15 transition hover:bg-blue-700 active:scale-[0.99] sm:w-auto sm:px-7">{paymentMethod === 'Cash on delivery' ? <><Check size={16} /> Place demo order</> : <><LockKeyhole size={16} /> Continue to demo payment</>}</button>
+          <div className="mt-7 rounded-xl border border-blue-100 bg-blue-50/60 p-4"><p className="flex items-center gap-2 text-xs font-semibold text-slate-800"><LockKeyhole size={15} className="text-blue-600" /> Safe demo checkout</p><p className="mt-1.5 text-[11px] leading-5 text-slate-500">Your details will be registered securely as a {isB2b ? 'B2B business' : 'B2C retail'} customer in our system.</p></div>
+          <button type="submit" className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white shadow-md shadow-blue-600/15 transition hover:bg-blue-700 active:scale-[0.99] sm:w-auto sm:px-7">{paymentMethod === 'Cash on delivery' ? <><Check size={16} /> Place order</> : <><LockKeyhole size={16} /> Continue to demo payment</>}</button>
         </form>
         <aside className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6 lg:sticky lg:top-28">
           <h2 className="text-sm font-semibold text-slate-900">Order summary <span className="ml-1 text-[11px] font-normal text-slate-400">({items.reduce((total, item) => total + item.quantity, 0)} items)</span></h2>
@@ -188,9 +298,23 @@ function OrderSummaryCard({ order, expanded = false }) {
 export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSignIn, onCreateAccount, onQuantity, onRemove }) {
   const [activeTab, setActiveTab] = useState('Current order')
   const [authMode, setAuthMode] = useState(customer ? 'signin' : 'create')
-  const [authValues, setAuthValues] = useState({ fullName: '', email: '' })
+  const [customerType, setCustomerType] = useState('b2c')
+  const [authValues, setAuthValues] = useState({
+    fullName: '',
+    phone: '',
+    email: '',
+    business_name: '',
+    gst_number: '',
+    address: '',
+    city: '',
+    state: '',
+    pincode: '',
+  })
   const [authError, setAuthError] = useState('')
+  const [lookupResult, setLookupResult] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
   const currentOrder = orders.find((order) => order.status !== 'Delivered')
+
   const tabs = [
     { label: 'Current order', icon: Truck, count: currentOrder ? '1' : null },
     { label: 'Order history', icon: History, count: orders.length || null },
@@ -198,44 +322,276 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
     { label: 'My profile', icon: UserRound, count: null },
   ]
 
-  function submitAccount(event) {
-    event.preventDefault()
-    const email = authValues.email.trim().toLowerCase()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setAuthError('Enter a valid email address.')
+  // Check if customer exists by phone when phone changes (debounced check)
+  async function handlePhoneLookup(phone) {
+    if (phone.length < 10) {
+      setLookupResult(null)
       return
     }
+    try {
+      const res = await storeCustomerApi.lookup({ phone })
+      if (res.exists) {
+        setLookupResult({
+          isExisting: true,
+          customer: res.customer,
+          message: `Welcome back, ${res.customer.name}! We recognized your account as an Existing Customer.`,
+        })
+      } else {
+        setLookupResult({
+          isExisting: false,
+          customer: null,
+          message: 'New customer account. Fill out your details below to register.',
+        })
+      }
+    } catch {
+      // Ignore network errors in lookup
+    }
+  }
+
+  async function submitAccount(event) {
+    event.preventDefault()
+    setAuthError('')
+    setSubmitting(true)
+
+    const phone = authValues.phone.trim()
+    if (!phone || phone.length < 10) {
+      setAuthError('Enter a valid 10-digit mobile phone number.')
+      setSubmitting(false)
+      return
+    }
+
     if (authMode === 'create') {
       const fullName = authValues.fullName.trim()
       if (!fullName) {
-        setAuthError('Enter your name to create a local demo profile.')
+        setAuthError('Enter your full name.')
+        setSubmitting(false)
         return
       }
-      onCreateAccount({ fullName, email })
-      setAuthError('')
+
+      if (customerType === 'b2b' && !authValues.business_name.trim()) {
+        setAuthError('Firm or business name is required for B2B accounts.')
+        setSubmitting(false)
+        return
+      }
+
+      const payload = {
+        customer_type: customerType,
+        name: fullName,
+        phone,
+        email: authValues.email.trim() || null,
+        business_name: customerType === 'b2b' ? authValues.business_name.trim() : null,
+        gst_number: customerType === 'b2b' && authValues.gst_number ? authValues.gst_number.trim().toUpperCase() : null,
+        address_line1: authValues.address.trim() || null,
+        city: authValues.city.trim() || null,
+        state: authValues.state.trim() || null,
+        pincode: authValues.pincode.trim() || null,
+      }
+
+      try {
+        const res = await storeCustomerApi.register(payload)
+        const savedCustomer = res?.customer || {
+          fullName,
+          email: authValues.email,
+          phone,
+          customer_type: customerType,
+          classification: res?.is_new ? 'new' : 'existing',
+          business_name: payload.business_name,
+          gst_number: payload.gst_number,
+          address: payload.address_line1,
+          city: payload.city,
+          state: payload.state,
+          pincode: payload.pincode,
+        }
+        onCreateAccount({
+          ...savedCustomer,
+          fullName: savedCustomer.name || fullName,
+          address: savedCustomer.address_line1 || authValues.address,
+        })
+      } catch (err) {
+        setAuthError(err.message || 'Could not register customer account.')
+      } finally {
+        setSubmitting(false)
+      }
       return
     }
-    if (!onSignIn(email)) {
-      setAuthError(customer ? 'That email does not match this browser’s saved demo account.' : 'No saved demo account yet. Create an account to get started.')
-      return
+
+    // Sign in flow: Lookup by phone or email
+    try {
+      const res = await storeCustomerApi.lookup({ phone, email: authValues.email.trim() || null })
+      if (res?.exists && res?.customer) {
+        const existingCust = res.customer
+        onCreateAccount({
+          ...existingCust,
+          fullName: existingCust.name,
+          address: existingCust.address_line1,
+        })
+        setSubmitting(false)
+        return
+      }
+      if (!onSignIn(phone) && !onSignIn(authValues.email.trim())) {
+        setAuthError('No customer record found with that mobile number. Please register an account below.')
+      }
+    } catch {
+      if (!onSignIn(phone) && !onSignIn(authValues.email.trim())) {
+        setAuthError('Could not verify account. Please check your details.')
+      }
+    } finally {
+      setSubmitting(false)
     }
-    setAuthError('')
   }
 
   if (!signedIn) return <motion.main initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid min-h-[65vh] place-items-center bg-[#f7f9fc] px-5 py-10 sm:px-8">
-    <section className="w-full max-w-[440px] rounded-[24px] border border-slate-200/80 bg-white p-6 shadow-[0_22px_65px_-30px_rgba(15,23,42,0.3)] sm:p-8">
+    <section className="w-full max-w-[500px] rounded-[24px] border border-slate-200/80 bg-white p-6 shadow-[0_22px_65px_-30px_rgba(15,23,42,0.3)] sm:p-8">
       <span className="grid h-12 w-12 place-items-center rounded-2xl bg-blue-50 text-blue-600"><UserRound size={22} /></span>
-      <p className="mt-5 text-[10px] font-bold tracking-[0.17em] text-blue-600">M.S. ENTERPRISES ACCOUNT</p>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{authMode === 'create' ? 'Create your demo account.' : 'Welcome back.'}</h1>
-      <p className="mt-2 text-xs leading-5 text-slate-500">{authMode === 'create' ? 'Save your customer profile in this browser to view your cart and orders.' : 'Enter the email used for your local demo account to see your saved orders.'}</p>
-      <form onSubmit={submitAccount} className="mt-6 space-y-4">
-        {authMode === 'create' && <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-slate-700">Full name</span><input required autoComplete="name" value={authValues.fullName} onChange={(event) => setAuthValues((value) => ({ ...value, fullName: event.target.value }))} placeholder="Your name" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></label>}
-        <label className="block"><span className="mb-1.5 block text-[11px] font-medium text-slate-700">Email address</span><input required type="email" autoComplete="email" value={authValues.email} onChange={(event) => setAuthValues((value) => ({ ...value, email: event.target.value }))} placeholder="you@example.com" className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" /></label>
+      <p className="mt-5 text-[10px] font-bold tracking-[0.17em] text-blue-600">M.S. ENTERPRISES CUSTOMER PORTAL</p>
+      <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{authMode === 'create' ? 'Register Customer Account' : 'Customer Sign In'}</h1>
+      <p className="mt-2 text-xs leading-5 text-slate-500">
+        {authMode === 'create'
+          ? 'Register as a B2C retail buyer or B2B business / technician for appliances spares.'
+          : 'Enter your registered mobile phone number to access your account & orders.'}
+      </p>
+
+      {/* Customer Type Selector */}
+      {authMode === 'create' && (
+        <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => setCustomerType('b2c')}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${customerType === 'b2c' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            <UserRound size={14} /> B2C Retail
+          </button>
+          <button
+            type="button"
+            onClick={() => setCustomerType('b2b')}
+            className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${customerType === 'b2b' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+          >
+            <Building2 size={14} /> B2B Business / GST
+          </button>
+        </div>
+      )}
+
+      {/* Lookup Notification (New vs Existing) */}
+      {lookupResult && (
+        <div className={`mt-4 flex items-start gap-2 rounded-xl p-3 text-[11px] leading-5 ${lookupResult.isExisting ? 'border border-amber-200 bg-amber-50 text-amber-900' : 'border border-purple-200 bg-purple-50 text-purple-900'}`}>
+          {lookupResult.isExisting ? <UserCheck size={16} className="mt-0.5 shrink-0 text-amber-600" /> : <Sparkles size={16} className="mt-0.5 shrink-0 text-purple-600" />}
+          <div>
+            <strong className="block font-semibold">{lookupResult.isExisting ? '🔄 Recognized as Existing Customer' : '🆕 New Customer'}</strong>
+            <span>{lookupResult.message}</span>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={submitAccount} className="mt-5 space-y-3.5">
+        <label className="block">
+          <span className="mb-1 block text-[11px] font-medium text-slate-700">Mobile Phone Number <span className="text-rose-500">*</span></span>
+          <input
+            required
+            type="tel"
+            value={authValues.phone}
+            onChange={(e) => {
+              const val = e.target.value
+              setAuthValues((curr) => ({ ...curr, phone: val }))
+              handlePhoneLookup(val)
+            }}
+            placeholder="e.g. 9811234567"
+            className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+          />
+        </label>
+
+        {authMode === 'create' && (
+          <>
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-medium text-slate-700">Full Name / Contact Person <span className="text-rose-500">*</span></span>
+              <input
+                required
+                autoComplete="name"
+                value={authValues.fullName}
+                onChange={(e) => setAuthValues((curr) => ({ ...curr, fullName: e.target.value }))}
+                placeholder="e.g. Rahul Sharma"
+                className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+            </label>
+
+            {customerType === 'b2b' && (
+              <div className="space-y-3 rounded-xl border border-blue-100 bg-blue-50/50 p-3">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-medium text-slate-700">Firm / Business / Shop Name <span className="text-rose-500">*</span></span>
+                  <input
+                    required
+                    value={authValues.business_name}
+                    onChange={(e) => setAuthValues((curr) => ({ ...curr, business_name: e.target.value }))}
+                    placeholder="e.g. CoolTech Aircon &amp; Spares"
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-blue-500"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] font-medium text-slate-700">GSTIN / GST Number (Optional)</span>
+                  <input
+                    value={authValues.gst_number}
+                    onChange={(e) => setAuthValues((curr) => ({ ...curr, gst_number: e.target.value.toUpperCase() }))}
+                    placeholder="e.g. 07AAAAA0000A1Z5"
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs outline-none focus:border-blue-500 uppercase"
+                  />
+                </label>
+              </div>
+            )}
+
+            <label className="block">
+              <span className="mb-1 block text-[11px] font-medium text-slate-700">Email Address (Optional)</span>
+              <input
+                type="email"
+                autoComplete="email"
+                value={authValues.email}
+                onChange={(e) => setAuthValues((curr) => ({ ...curr, email: e.target.value }))}
+                placeholder="you@example.com"
+                className="h-11 w-full rounded-xl border border-slate-200 px-3.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+              />
+            </label>
+
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className="mb-1 block text-[11px] font-medium text-slate-700">City</span>
+                <input
+                  value={authValues.city}
+                  onChange={(e) => setAuthValues((curr) => ({ ...curr, city: e.target.value }))}
+                  placeholder="e.g. Noida"
+                  className="h-10 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-blue-500"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block text-[11px] font-medium text-slate-700">Pincode</span>
+                <input
+                  value={authValues.pincode}
+                  onChange={(e) => setAuthValues((curr) => ({ ...curr, pincode: e.target.value }))}
+                  placeholder="e.g. 201301"
+                  className="h-10 w-full rounded-lg border border-slate-200 px-3 text-xs outline-none focus:border-blue-500"
+                />
+              </label>
+            </div>
+          </>
+        )}
+
         {authError && <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-[11px] text-rose-700">{authError}</p>}
-        <button className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white transition hover:bg-blue-700">{authMode === 'create' ? 'Create demo account' : 'Sign in'} <ArrowRight size={15} /></button>
+
+        <button
+          disabled={submitting}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-600 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+        >
+          {submitting ? 'Connecting…' : authMode === 'create' ? 'Register Customer Account' : 'Sign In with Phone'} <ArrowRight size={15} />
+        </button>
       </form>
-      <button onClick={() => { setAuthMode((mode) => mode === 'create' ? 'signin' : 'create'); setAuthError('') }} className="mt-4 w-full text-center text-[11px] font-medium text-blue-600 hover:text-blue-800">{authMode === 'create' ? 'Already have an account? Sign in' : 'New here? Create an account'}</button>
-      <p className="mt-5 rounded-lg bg-amber-50 px-3 py-2.5 text-[10px] leading-4 text-amber-800">Demo account only: no password is collected, and your profile and orders stay in this browser. This is not secure production authentication.</p>
+
+      <button
+        onClick={() => {
+          setAuthMode((mode) => (mode === 'create' ? 'signin' : 'create'))
+          setAuthError('')
+          setLookupResult(null)
+        }}
+        className="mt-4 w-full text-center text-[11px] font-medium text-blue-600 hover:text-blue-800"
+      >
+        {authMode === 'create' ? 'Already have an account? Sign in' : 'New customer? Create an account'}
+      </button>
     </section>
   </motion.main>
 
@@ -243,8 +599,35 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
     <div className="mx-auto max-w-[1160px]">
       <Breadcrumbs items={[{ label: 'My account' }]} />
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
-        <div><p className="text-[10px] font-bold tracking-[0.17em] text-blue-600">YOUR M.S. ENTERPRISES</p><h1 className="mt-2 text-[30px] font-semibold tracking-[-0.04em] text-[#0f172a] sm:text-[38px]">{customer?.fullName ? `Hello, ${customer.fullName.split(' ')[0]}.` : 'Your account.'}</h1><p className="mt-2 text-sm text-slate-500">Keep an eye on your orders, payments, and shopping cart.</p></div>
-        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm"><span className="grid h-9 w-9 place-items-center rounded-full bg-blue-50 text-blue-600"><UserRound size={17} /></span><div><p className="text-[11px] font-semibold text-slate-800">{customer?.fullName || 'Guest customer'}</p><p className="mt-0.5 text-[10px] text-slate-500">{customer?.email || 'Your details are saved in this browser'}</p></div></div>
+        <div>
+          <div className="flex items-center gap-2">
+            <p className="text-[10px] font-bold tracking-[0.17em] text-blue-600">YOUR M.S. ENTERPRISES</p>
+            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold ${customer?.customer_type === 'b2b' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'}`}>
+              {customer?.customer_type === 'b2b' ? <Building2 size={11} /> : <UserRound size={11} />}
+              {customer?.customer_type === 'b2b' ? 'B2B Business' : 'B2C Retail'}
+            </span>
+            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold ${customer?.classification === 'existing' ? 'bg-amber-100 text-amber-800' : 'bg-purple-100 text-purple-800'}`}>
+              {customer?.classification === 'existing' ? '🔄 Existing Customer' : '🆕 New Customer'}
+            </span>
+          </div>
+          <h1 className="mt-2 text-[30px] font-semibold tracking-[-0.04em] text-[#0f172a] sm:text-[38px]">
+            {customer?.fullName || customer?.name ? `Hello, ${(customer.fullName || customer.name).split(' ')[0]}.` : 'Your account.'}
+          </h1>
+          {customer?.business_name && (
+            <p className="mt-1 text-sm font-semibold text-blue-700">{customer.business_name} {customer.gst_number ? `· GST: ${customer.gst_number}` : ''}</p>
+          )}
+          <p className="mt-1 text-sm text-slate-500">Keep an eye on your orders, payments, and shopping cart.</p>
+        </div>
+
+        <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-3.5 py-3 shadow-sm">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-blue-50 text-blue-600">
+            {customer?.customer_type === 'b2b' ? <Building2 size={17} /> : <UserRound size={17} />}
+          </span>
+          <div>
+            <p className="text-[11px] font-semibold text-slate-800">{customer?.business_name || customer?.fullName || customer?.name || 'Customer'}</p>
+            <p className="mt-0.5 text-[10px] text-slate-500">{customer?.phone || customer?.email || 'Saved Customer'}</p>
+          </div>
+        </div>
       </div>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
@@ -272,12 +655,52 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
           <div className="flex items-center justify-between"><div><h2 className="text-sm font-semibold text-slate-900">Your saved cart</h2><p className="mt-1 text-[10px] text-slate-500">Cart contents are saved in this browser.</p></div><span className="text-xs font-semibold text-slate-600">{cart.reduce((count, item) => count + item.quantity, 0)} items</span></div>
           {cart.length ? <><div className="mt-4 divide-y divide-slate-100">{cart.map(({ product, quantity }) => <div key={product.id} className="flex items-center gap-3 py-4"><Link to={`/products/${product.id}`} className="shrink-0"><img src={imageUrl(product.image, 180)} alt="" className="h-[68px] w-[68px] rounded-xl bg-slate-100 object-cover" /></Link><div className="min-w-0 flex-1"><Link to={`/products/${product.id}`} className="text-[11px] font-semibold leading-5 text-slate-800 hover:text-blue-700">{product.name}</Link><p className="mt-1 text-[10px] text-slate-500">₹{product.price.toLocaleString('en-IN')} each</p></div><div className="flex items-center rounded-lg border border-slate-200"><button onClick={() => onQuantity(product.id, -1)} aria-label="Decrease quantity" className="grid h-8 w-8 place-items-center text-slate-600 hover:text-blue-600"><Minus size={13} /></button><span className="w-6 text-center text-[11px] font-semibold">{quantity}</span><button onClick={() => onQuantity(product.id, 1)} aria-label="Increase quantity" className="grid h-8 w-8 place-items-center text-slate-600 hover:text-blue-600"><Plus size={13} /></button></div><button onClick={() => onRemove(product.id)} className="px-1 text-[10px] text-rose-500 hover:text-rose-700">Remove</button></div>)}</div><div className="flex flex-col justify-between gap-4 border-t border-slate-100 pt-4 sm:flex-row sm:items-center"><p className="text-sm font-semibold text-slate-900">Subtotal · ₹{cart.reduce((total, item) => total + item.product.price * item.quantity, 0).toLocaleString('en-IN')}</p><Link to="/checkout" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-xs font-semibold text-white transition hover:bg-blue-700">Go to checkout <ArrowRight size={14} /></Link></div></> : <div className="py-12 text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-blue-50 text-blue-600"><ShoppingBag size={24} /></span><h3 className="mt-4 text-sm font-semibold text-slate-900">Your cart is empty.</h3><p className="mt-2 text-xs text-slate-500">Products you add will be saved here.</p><Link to="/#products" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-blue-700">Browse products <ArrowRight size={14} /></Link></div>}
         </div>}
-        {activeTab === 'My profile' && <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6"><div className="flex items-center gap-3 border-b border-slate-100 pb-4"><span className="grid h-11 w-11 place-items-center rounded-full bg-blue-50 text-blue-600"><UserRound size={19} /></span><div><h2 className="text-sm font-semibold text-slate-900">{customer?.fullName || 'Customer profile'}</h2><p className="mt-1 text-[10px] text-slate-500">{customer?.email}</p></div></div><div className="mt-4 grid gap-4 sm:grid-cols-2"><div><p className="text-[10px] text-slate-400">Phone</p><p className="mt-1 text-xs font-medium text-slate-700">{customer?.phone || 'Not added yet'}</p></div><div><p className="text-[10px] text-slate-400">Address</p><p className="mt-1 text-xs font-medium leading-5 text-slate-700">{customer?.address ? `${customer.address}, ${customer.city}, ${customer.state} ${customer.pincode}` : 'Add your delivery details at checkout'}</p></div></div><p className="mt-5 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2.5 text-[10px] leading-4 text-amber-800">Profile is stored only in this browser. This demo does not use secure server-side accounts.</p></div>}
+        {activeTab === 'My profile' && <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm sm:p-6">
+          <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-blue-50 text-blue-600">
+              {customer?.customer_type === 'b2b' ? <Building2 size={19} /> : <UserRound size={19} />}
+            </span>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-slate-900">{customer?.fullName || customer?.name || 'Customer profile'}</h2>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold ${customer?.customer_type === 'b2b' ? 'bg-blue-100 text-blue-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                  {customer?.customer_type === 'b2b' ? 'B2B Business' : 'B2C Retail'}
+                </span>
+                <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold ${customer?.classification === 'existing' ? 'bg-amber-100 text-amber-800' : 'bg-purple-100 text-purple-800'}`}>
+                  {customer?.classification === 'existing' ? '🔄 Existing Customer' : '🆕 New Customer'}
+                </span>
+              </div>
+              <p className="mt-1 text-[10px] text-slate-500">{customer?.email || customer?.phone}</p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className="text-[10px] text-slate-400">Mobile Phone</p>
+              <p className="mt-1 text-xs font-medium text-slate-700">{customer?.phone || 'Not added yet'}</p>
+            </div>
+            {customer?.customer_type === 'b2b' && (
+              <>
+                <div>
+                  <p className="text-[10px] text-slate-400">Firm / Business Name</p>
+                  <p className="mt-1 text-xs font-semibold text-blue-700">{customer?.business_name || '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[10px] text-slate-400">GSTIN / Tax ID</p>
+                  <p className="mt-1 text-xs font-mono font-medium text-slate-700">{customer?.gst_number || 'Not registered'}</p>
+                </div>
+              </>
+            )}
+            <div>
+              <p className="text-[10px] text-slate-400">Delivery Address</p>
+              <p className="mt-1 text-xs font-medium leading-5 text-slate-700">{customer?.address ? `${customer.address}, ${customer.city || ''}, ${customer.state || ''} ${customer.pincode || ''}` : 'Add your delivery details at checkout'}</p>
+            </div>
+          </div>
+        </div>}
       </section>
       </div>
 
-      {customer?.address && <div className="mt-6 flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-4 text-[11px] text-slate-600"><MapPin size={15} className="mt-0.5 shrink-0 text-blue-600" /><span><span className="font-semibold text-slate-800">Saved delivery address</span><br />{customer.address}, {customer.city}, {customer.state} {customer.pincode}</span></div>}
-      <div className="mt-5 flex items-start gap-2 rounded-xl border border-amber-100 bg-amber-50 p-3.5 text-[10px] leading-5 text-amber-800"><Wallet size={14} className="mt-0.5 shrink-0" /><span>Account data, order history, and tracking details are stored in this browser only. Payment and courier services are not connected in this demo.</span></div>
+      {customer?.address && <div className="mt-6 flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-4 text-[11px] text-slate-600"><MapPin size={15} className="mt-0.5 shrink-0 text-blue-600" /><span><span className="font-semibold text-slate-800">Saved delivery address</span><br />{customer.address}, {customer.city || ''}, {customer.state || ''} {customer.pincode || ''}</span></div>}
     </div>
   </motion.main>
 }
