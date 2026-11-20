@@ -2,7 +2,7 @@ import { motion } from 'framer-motion'
 import { MessageCircle, Phone } from 'lucide-react'
 
 const message = encodeURIComponent('Hi M.S. Enterprises, I need help with an order or product.')
-const whatsappUrl = `https://wa.me/918920091473?text=${message}`
+const whatsappUrl = `https://wa.me/918287110228?text=${message}`
 
 export default function FloatingWhatsApp() {
   return <motion.a
