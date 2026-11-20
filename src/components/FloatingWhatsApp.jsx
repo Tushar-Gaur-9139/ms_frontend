@@ -20,6 +20,6 @@ export default function FloatingWhatsApp() {
   >
     <MessageCircle size={28} strokeWidth={2.4} />
     <Phone size={13} strokeWidth={3} className="absolute left-[21px] top-[21px] -rotate-[35deg]" />
-    <span className="absolute right-[68px] whitespace-nowrap rounded-lg bg-[#0f172a] px-3 py-2 text-[10px] font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100">Chat with us</span>
+    <span className="absolute right-[68px] whitespace-nowrap rounded-lg bg-olive-950 px-3 py-2 text-caption font-semibold text-white opacity-0 shadow-lg transition-opacity group-hover:opacity-100">Chat with us</span>
   </motion.a>
 }

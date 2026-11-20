@@ -208,8 +208,8 @@ function StoreApp() {
   }
 
   return (
-    <div className="min-h-screen bg-white font-sans text-slate-900 selection:bg-blue-100 selection:text-blue-900">
-      <motion.div style={{ scaleX: progress }} className="fixed left-0 right-0 top-0 z-[70] h-[3px] origin-left bg-blue-600" />
+    <div className="min-h-screen bg-paper font-sans text-earth-900 selection:bg-olive-100 selection:text-olive-900">
+      <motion.div style={{ scaleX: progress }} className="fixed left-0 right-0 top-0 z-[70] h-[3px] origin-left bg-olive-600" />
       <Navbar cartCount={cartCount} onCart={() => setCartOpen(true)} onSearch={searchProducts} onBrowse={browse} darkMode={darkMode} onToggleTheme={() => setDarkMode((current) => !current)} />
       <AnimatePresence mode="wait">
         <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }}>
