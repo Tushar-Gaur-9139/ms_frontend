@@ -1,6 +1,7 @@
 import { ArrowRight, Camera, Mail, MapPin, Phone, UsersRound } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import BrandLogo from './BrandLogo'
 
 const footerLinks = {
   Explore: [['Shop all parts', '#products'], ['Shop by brand', '#categories'], ['AC parts', '#products'], ['Washing machine parts', '#products']],
@@ -17,7 +18,7 @@ export default function Footer() {
     <div className="mx-auto max-w-[1440px]">
       <div className="grid gap-10 border-b border-white/10 pb-10 sm:grid-cols-2 lg:grid-cols-[1.1fr_0.65fr_0.65fr_1fr] lg:gap-12">
         <div>
-          <Link to="/#home" className="inline-flex items-center gap-2.5"><span className="grid h-10 w-10 place-items-center rounded-xl bg-paper text-sm font-black text-earth-900">M<span className="text-olive-600">.</span></span><span><span className="block text-sm font-extrabold tracking-[0.12em]">M.S.</span><span className="block text-caption font-semibold tracking-[0.22em] text-earth-300">ENTERPRISES</span></span></Link>
+          <Link to="/#home" className="inline-flex" aria-label="M.S. Enterprises home"><BrandLogo /></Link>
           <p className="mt-4 max-w-[300px] text-xs leading-6 text-earth-300">The right parts, from people who care. Your trusted partner for AC and electronics components since 2009.</p>
           <div className="mt-5 flex gap-2"><a href="https://www.instagram.com/" aria-label="Instagram" className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-earth-300 transition hover:border-olive-400 hover:text-white"><Camera size={16} /></a><a href="https://www.facebook.com/" aria-label="Facebook" className="grid h-9 w-9 place-items-center rounded-lg border border-white/10 text-earth-300 transition hover:border-olive-400 hover:text-white"><UsersRound size={16} /></a></div>
         </div>

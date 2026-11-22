@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useScroll, useSpring } from 'framer-motion'
-import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { BrowserRouter, matchPath, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Hero from './components/Hero'
 import Footer from './components/Footer'
@@ -61,6 +61,18 @@ function StoreApp() {
   const navigate = useNavigate()
   const { scrollYProgress } = useScroll()
   const progress = useSpring(scrollYProgress, { stiffness: 120, damping: 30, restDelta: 0.001 })
+  const { pathname } = location
+
+  useEffect(() => {
+    const path = pathname.replace(/\/+$/, '') || '/'
+    const productMatch = matchPath('/products/:productId', path)
+    const product = productMatch && catalogue.find((item) => item.id === productMatch.params.productId)
+    const pages = { '/checkout': 'Checkout', '/account': 'My account' }
+    const page = product?.name ?? pages[path.toLowerCase()] ?? 'Page not found'
+    document.title = path === '/'
+      ? 'M.S. Enterprises | Spare Parts & Accessories'
+      : `${page} | M.S. Enterprises`
+  }, [pathname])
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setLoading(false), 900)

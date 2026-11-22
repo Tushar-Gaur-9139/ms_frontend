@@ -99,6 +99,6 @@ function ShoppingBagIcon() {
 
 export function PageLoader() {
   return <motion.div initial={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.5 }} className="fixed inset-0 z-[100] grid place-items-center bg-paper">
-    <div className="text-center"><motion.img src="/favicon.svg" alt="M.S. Enterprises" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.45 }} className="mx-auto block h-auto w-40 object-contain" /><div className="mx-auto mt-4 h-1 w-24 overflow-hidden rounded-full bg-earth-100"><motion.div initial={{ x: '-100%' }} animate={{ x: '0%' }} transition={{ duration: 0.75, ease: 'easeInOut' }} className="h-full rounded-full bg-olive-600" /></div></div>
+    <div className="text-center"><motion.img src="/favicon.svg" alt="M.S. Enterprises" initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.45 }} className="mx-auto block size-20" /><div className="mx-auto mt-4 h-1 w-24 overflow-hidden rounded-full bg-earth-100"><motion.div initial={{ x: '-100%' }} animate={{ x: '0%' }} transition={{ duration: 0.75, ease: 'easeInOut' }} className="h-full rounded-full bg-olive-600" /></div></div>
   </motion.div>
 }

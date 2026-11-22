@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, ChevronDown, ChevronRight, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { categories, products } from '../data/products'
+import BrandLogo from './BrandLogo'
 
 function getParts(brand, appliance) {
   return [...new Set(products
@@ -52,8 +53,8 @@ export default function Navbar({ cartCount, onCart, onSearch, onBrowse, darkMode
       </div>
       <header className="sticky top-0 z-40 border-b border-earth-200/70 bg-paper/90 backdrop-blur-xl">
         <div className="mx-auto flex h-[74px] max-w-[1440px] items-center justify-between gap-5 px-5 sm:px-8 lg:px-12">
-          <Link to="/#home" className="group flex shrink-0 items-center gap-2.5" aria-label="M.S. Enterprises home">
-            <img src={darkMode ? '/logo/darktheme.png' : '/logo/ms3.png'} alt="M.S. Enterprises" className="h-12 w-auto max-w-[180px] object-contain" />
+          <Link to="/#home" className="flex shrink-0 items-center text-earth-900" aria-label="M.S. Enterprises home">
+            <BrandLogo compactOnMobile />
           </Link>
 
           <nav className="hidden items-center gap-7 lg:flex">
