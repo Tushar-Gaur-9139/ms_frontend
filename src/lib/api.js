@@ -25,10 +25,18 @@ export function sanitizeErrorMessage(message) {
 
 export async function storeApiRequest(path, options = {}) {
   const { headers: optionHeaders, ...requestOptions } = options
+  const mutating = !['GET', 'HEAD'].includes((requestOptions.method ?? 'GET').toUpperCase())
+  const csrfToken = () => document.cookie.split('; ').find(cookie => cookie.startsWith('XSRF-TOKEN='))?.slice(11)
+  if (mutating && !csrfToken()) {
+    const csrf = await fetch(`${apiBaseUrl}/sanctum/csrf-cookie`, { credentials: 'include', headers: { Accept: 'application/json' } })
+    if (!csrf.ok) throw new Error('Unable to start a secure checkout session. Please refresh and try again.')
+  }
   const response = await fetch(`${apiBaseUrl}${path}`, {
     ...requestOptions,
+    credentials: 'include',
     headers: {
       Accept: 'application/json',
+      ...(mutating && csrfToken() ? { 'X-XSRF-TOKEN': decodeURIComponent(csrfToken()) } : {}),
       ...(requestOptions.body ? { 'Content-Type': 'application/json' } : {}),
       ...optionHeaders,
     },
@@ -37,6 +45,7 @@ export async function storeApiRequest(path, options = {}) {
   const payload = response.status === 204 ? null : await response.json().catch(() => null)
 
   if (!response.ok) {
+    if (response.status === 401 && !path.endsWith('/login')) window.dispatchEvent(new Event('store-session-expired'))
     let message = payload?.message || 'Something went wrong. Please try again.'
     message = sanitizeErrorMessage(message)
 
@@ -60,14 +69,10 @@ export async function storeApiRequest(path, options = {}) {
   return payload
 }
 
-export const storeCustomerApi = {
-  lookup: (details) => storeApiRequest('/api/v1/store/customers/lookup', {
-    method: 'POST',
-    body: JSON.stringify(details),
-  }),
-  register: (details) => storeApiRequest('/api/v1/store/customers/register', {
-    method: 'POST',
-    body: JSON.stringify(details),
-  }),
+export const storeAuthApi = {
+  me: () => storeApiRequest('/api/v1/store/auth/me', { cache: 'no-store' }),
+  login: details => storeApiRequest('/api/v1/store/auth/login', { method: 'POST', body: JSON.stringify(details) }),
+  register: details => storeApiRequest('/api/v1/store/auth/register', { method: 'POST', body: JSON.stringify(details) }),
+  logout: () => storeApiRequest('/api/v1/store/auth/logout', { method: 'POST' }),
 }
 

@@ -1,0 +1,72 @@
+.review-window {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  overflow-x: clip;
+  overflow-y: visible;
+  padding-block: 8px;
+}
+
+/* Fade only the sides, without masking the moving cards or their captions. */
+.review-window::before,
+.review-window::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset-block: 0;
+  width: min(5%, 80px);
+  pointer-events: none;
+  background: linear-gradient(to right, var(--color-paper), transparent);
+}
+
+.review-window::before { left: 0; }
+.review-window::after {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.review-track,
+.review-row {
+  display: flex;
+  flex-wrap: nowrap;
+  width: max-content;
+}
+
+.review-track {
+  animation: review-marquee var(--loop-time) linear infinite;
+}
+
+.review-row {
+  flex: 0 0 auto;
+  gap: 1rem;
+  /* Include the seam gap in each identical sequence's width. */
+  padding-right: 1rem;
+}
+
+.review-row > figure {
+  flex-shrink: 0;
+}
+
+.review-row figcaption { flex-shrink: 0; }
+
+@keyframes review-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-100% / var(--copies))); }
+}
+
+.review-window[data-paused="true"] .review-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .review-row figure { transition: transform 240ms ease-out; }
+  .review-row figure:hover { transform: translateY(-5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The site-wide animation reset otherwise stops this user-controlled track. */
+  .review-track {
+    animation-duration: var(--loop-time) !important;
+    animation-iteration-count: infinite !important;
+  }
+}

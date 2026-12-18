@@ -15,7 +15,7 @@ export default function FloatingWhatsApp() {
     whileHover={{ scale: 1.08, y: -3 }}
     whileTap={{ scale: 0.95 }}
     transition={{ type: 'spring', stiffness: 360, damping: 20 }}
-    className="group fixed bottom-5 right-5 z-[45] flex h-14 w-14 items-center justify-center rounded-full bg-olive-700 text-white shadow-lg ring-4 ring-paper transition-colors hover:bg-olive-600 sm:bottom-7 sm:right-7"
+    className="store-chat group fixed bottom-5 right-5 z-[39] flex h-14 w-14 items-center justify-center rounded-full bg-olive-700 text-white shadow-lg ring-4 ring-paper transition-colors hover:bg-olive-600 sm:bottom-7 sm:right-7"
   >
     <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
       <path d="M12 2a10 10 0 0 0-8.7 14.9L2 22l5.2-1.4A10 10 0 1 0 12 2Zm0 18.3a8.3 8.3 0 0 1-4.24-1.16l-.31-.19-3.08.82.81-3-.2-.32A8.3 8.3 0 1 1 12 20.3Z" />

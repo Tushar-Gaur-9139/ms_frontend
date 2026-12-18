@@ -69,5 +69,8 @@ export const products = [
   { id: 'ME-UNI-9648', name: 'Universal Refrigerator Control PCB', model: 'ME-UNI-9648', brand: 'Universal', appliance: 'Fridge', partCategory: 'Universal Control PCB', price: 1090, oldPrice: 1390, image: 'photo-1518770660439-4636190af475', tag: null },
 ]
 
-export const imageUrl = (photo, width = 720) =>
-  `https://images.unsplash.com/${photo}?auto=format&fit=crop&w=${width}&q=85`
+export const imageUrl = (photo, width = 720) => {
+  if (!photo) return '/part-placeholder.svg'
+  if (/^(https?:\/\/|\/(?!\/))/.test(photo)) return photo
+  return `https://images.unsplash.com/${photo}?auto=format&fit=crop&w=${width}&q=85`
+}

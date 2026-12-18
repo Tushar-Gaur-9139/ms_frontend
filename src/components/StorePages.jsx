@@ -1,3 +1,5 @@
+import { mobileDigits } from '../lib/indianMobile'
+import useFormValidation from './useFormValidation'
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import {
@@ -6,8 +8,6 @@ import {
   Building2,
   Check,
   ChevronRight,
-  CircleCheck,
-  Clock3,
   CreditCard,
   History,
   LockKeyhole,
@@ -18,15 +18,12 @@ import {
   Plus,
   ShieldCheck,
   ShoppingBag,
-  Sparkles,
   Truck,
-  UserCheck,
   UserRound,
-  Wallet,
 } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { imageUrl, products } from '../data/products'
-import { storeCustomerApi } from '../lib/api'
+import { imageUrl } from '../data/products'
+import useCatalog from '../data/useCatalog'
 import SectionHeading from './SectionHeading'
 
 function Breadcrumbs({ items }) {
@@ -37,10 +34,13 @@ function Breadcrumbs({ items }) {
 }
 
 export function ProductPage({ onAdd, onBuyNow }) {
+  const { products, loading, error } = useCatalog()
   const { productId } = useParams()
   const product = products.find((item) => item.id === productId)
   const [quantity, setQuantity] = useState(1)
 
+  if (loading) return <p role="status" className="p-12 text-center">Loading spare part?</p>
+  if (error) return <p role="alert" className="p-12 text-center">{error}</p>
   if (!product) return <NotFoundPage />
 
   function addProduct(event) {
@@ -62,21 +62,21 @@ export function ProductPage({ onAdd, onBuyNow }) {
             <p className="text-caption font-bold tracking-[0.17em] text-olive-600">{product.brand.toUpperCase()} · {product.appliance.toUpperCase()}</p>
             <h1 className="mt-3 text-[30px] font-semibold leading-tight tracking-[-0.04em] text-earth-900 sm:text-[40px]">{product.name}</h1>
             <p className="mt-3 text-xs text-earth-500">Model number <span className="font-semibold text-earth-700">{product.model}</span></p>
-            <div className="mt-6 flex items-baseline gap-3"><span className="text-[32px] font-bold tracking-tight text-earth-900">₹{product.price.toLocaleString('en-IN')}</span><span className="text-base text-earth-400 line-through">₹{product.oldPrice.toLocaleString('en-IN')}</span><span className="rounded-md bg-emerald-50 px-2 py-1 text-caption font-bold text-emerald-700">{Math.round((1 - product.price / product.oldPrice) * 100)}% OFF</span></div>
+            <div className="mt-6 flex items-baseline gap-3"><span className="text-[32px] font-bold tracking-tight text-earth-900">₹{product.price.toLocaleString('en-IN')}</span>{product.oldPrice > product.price && <><span className="text-base text-earth-400 line-through">₹{product.oldPrice.toLocaleString('en-IN')}</span><span className="rounded-md bg-emerald-50 px-2 py-1 text-caption font-bold text-emerald-700">{Math.round((1 - product.price / product.oldPrice) * 100)}% OFF</span></>}</div>
             <p className="mt-1 text-caption text-earth-500">Inclusive of all taxes</p>
-            <div className="mt-6 flex items-center gap-2 text-xs font-medium text-emerald-700"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative h-2 w-2 rounded-full bg-emerald-500" /></span> In stock · Ready to ship</div>
+            <div className="mt-6 flex items-center gap-2 text-xs font-medium text-earth-700">{product.quantity > 0 ? 'In stock · Ready to ship' : 'Out of stock'}</div>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <div className="flex h-12 items-center rounded-xl border border-earth-200 bg-paper"><button onClick={() => setQuantity((count) => Math.max(1, count - 1))} aria-label="Decrease quantity" className="grid h-11 w-10 place-items-center text-earth-500 transition hover:text-olive-600"><Minus size={15} /></button><span className="w-8 text-center text-sm font-semibold">{quantity}</span><button onClick={() => setQuantity((count) => count + 1)} aria-label="Increase quantity" className="grid h-11 w-10 place-items-center text-earth-500 transition hover:text-olive-600"><Plus size={15} /></button></div>
-              <button onClick={addProduct} className="group flex h-12 min-w-[190px] flex-1 items-center justify-center gap-2 rounded-xl bg-olive-600 px-5 text-sm font-semibold text-white shadow-[0_10px_28px_-12px_rgba(var(--store-olive-rgb),0.75)] transition hover:-translate-y-0.5 hover:bg-olive-700 hover:shadow-lg active:scale-[0.99]"><ShoppingBag size={17} /> Add to cart <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" /></button>
+              <div className="flex h-12 items-center rounded-xl border border-earth-200 bg-paper"><button onClick={() => setQuantity((count) => Math.max(1, count - 1))} aria-label="Decrease quantity" className="grid h-11 w-11 place-items-center text-earth-500 transition hover:text-olive-600"><Minus size={15} /></button><span className="w-8 text-center text-sm font-semibold">{quantity}</span><button onClick={() => setQuantity((count) => Math.min(product.quantity, count + 1))} aria-label="Increase quantity" className="grid h-11 w-11 place-items-center text-earth-500 transition hover:text-olive-600"><Plus size={15} /></button></div>
+              <button disabled={product.quantity === 0} onClick={addProduct} className="group flex h-12 min-w-[190px] flex-1 items-center justify-center gap-2 rounded-xl bg-olive-600 px-5 text-sm font-semibold text-white shadow-[0_10px_28px_-12px_rgba(var(--store-olive-rgb),0.75)] transition hover:-translate-y-0.5 hover:bg-olive-700 hover:shadow-lg active:scale-[0.99]"><ShoppingBag size={17} /> Add to cart <ArrowRight size={15} className="transition-transform group-hover:translate-x-1" /></button>
             </div>
-            <button onClick={(event) => onBuyNow(product, event.currentTarget, quantity)} className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-earth-200 bg-paper text-sm font-semibold text-earth-800 shadow-sm transition hover:-translate-y-0.5 hover:border-earth-300 hover:bg-earth-50 hover:shadow-md active:scale-[0.99]"><CreditCard size={17} className="text-olive-600" /> Buy now · Go to checkout</button>
+            <button disabled={product.quantity === 0} onClick={(event) => onBuyNow(product, event.currentTarget, quantity)} className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-earth-200 bg-paper text-sm font-semibold text-earth-800 shadow-sm transition hover:-translate-y-0.5 hover:border-earth-300 hover:bg-earth-50 hover:shadow-md active:scale-[0.99]"><CreditCard size={17} className="text-olive-600" /> Buy now · Go to checkout</button>
             <div className="mt-7 grid grid-cols-2 gap-3 border-y border-earth-100 py-5">
               <div className="flex items-center gap-2.5 text-meta text-earth-600"><ShieldCheck size={17} className="text-olive-600" /> Quality checked</div>
               <div className="flex items-center gap-2.5 text-meta text-earth-600"><Truck size={17} className="text-olive-600" /> Pan-India delivery</div>
               <div className="flex items-center gap-2.5 text-meta text-earth-600"><PackageCheck size={17} className="text-olive-600" /> Securely packed</div>
               <div className="flex items-center gap-2.5 text-meta text-earth-600"><CreditCard size={17} className="text-olive-600" /> Secure checkout</div>
             </div>
-            <div className="mt-5 rounded-xl bg-earth-50 p-4"><p className="text-xs font-semibold text-earth-800">Part details</p><div className="mt-3 grid grid-cols-2 gap-y-2 text-meta"><span className="text-earth-500">Brand</span><span className="text-right font-medium text-earth-700">{product.brand}</span><span className="text-earth-500">Appliance</span><span className="text-right font-medium text-earth-700">{product.appliance}</span><span className="text-earth-500">Part type</span><span className="text-right font-medium text-earth-700">{product.partCategory}</span><span className="text-earth-500">Model</span><span className="text-right font-medium text-earth-700">{product.model}</span></div></div>
+            <div className="mt-5 rounded-xl bg-earth-50 p-4"><p className="text-xs font-semibold text-earth-800">Part details</p><div className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-meta"><span className="text-earth-500">Brand</span><span className="text-right font-medium text-earth-700">{product.brand}</span><span className="text-earth-500">Appliance</span><span className="text-right font-medium text-earth-700">{product.appliance}</span><span className="text-earth-500">Part type</span><span className="text-right font-medium text-earth-700">{product.partCategory}</span><span className="text-earth-500">Model</span><span className="text-right font-medium text-earth-700">{product.model}</span></div></div>
           </div>
         </div>
       </div>
@@ -94,19 +94,19 @@ function RelatedProduct({ product, index }) {
 const fields = [
   { name: 'fullName', label: 'Full name', placeholder: 'Your name', autoComplete: 'name' },
   { name: 'email', label: 'Email address', placeholder: 'you@example.com', type: 'email', autoComplete: 'email' },
-  { name: 'phone', label: 'Phone number', placeholder: '+91 98765 43210', type: 'tel', autoComplete: 'tel' },
+  { name: 'phone', label: 'Phone number', placeholder: '10-digit Indian mobile number', type: 'tel', autoComplete: 'tel' },
   { name: 'address', label: 'Street address', placeholder: 'House number, street, area', autoComplete: 'street-address', wide: true },
   { name: 'city', label: 'City', placeholder: 'Your city', autoComplete: 'address-level2' },
   { name: 'state', label: 'State', placeholder: 'Your state', autoComplete: 'address-level1' },
   { name: 'pincode', label: 'PIN code', placeholder: '6-digit PIN code', autoComplete: 'postal-code' },
 ]
 
-export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, onStartPayment, notify }) {
+export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, saving, notify }) {
   const navigate = useNavigate()
-  const [values, setValues] = useState(() => customer ?? {})
+  const [values, setValues] = useState(() => ({ ...customer, phone: mobileDigits(customer?.phone) }))
   const [isB2b, setIsB2b] = useState(() => customer?.customer_type === 'b2b')
-  const [paymentMethod, setPaymentMethod] = useState('Cash on delivery')
-  const [errors, setErrors] = useState({})
+  const [paymentMethod, setPaymentMethod] = useState('Online payment')
+  const validation = useFormValidation()
 
   async function submit(event) {
     event.preventDefault()
@@ -114,29 +114,13 @@ export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, onStartP
       notify({ type: 'error', title: 'Your cart is empty', message: 'Add a product before proceeding to checkout.' })
       return
     }
-    const nextErrors = {}
-    fields.forEach(({ name, label, type }) => {
-      const value = values[name]?.trim() ?? ''
-      if (!value) nextErrors[name] = `${label} is required.`
-      else if (type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) nextErrors[name] = 'Enter a valid email address.'
-      else if (name === 'phone' && !/^[+]?[\d\s()-]{10,16}$/.test(value)) nextErrors[name] = 'Enter a valid phone number.'
-      else if (name === 'pincode' && !/^\d{6}$/.test(value)) nextErrors[name] = 'Enter a valid 6-digit PIN code.'
-    })
-
-    if (isB2b && !values.business_name?.trim()) {
-      nextErrors.business_name = 'Business / Firm name is required for B2B orders.'
-    }
-
-    setErrors(nextErrors)
-    if (Object.keys(nextErrors).length) {
-      notify({ type: 'error', title: 'Check your delivery details', message: Object.values(nextErrors)[0] })
-      return
-    }
+    const form = event.currentTarget
+    if (!validation.validate(form)) return
 
     const customerPayload = {
       customer_type: isB2b ? 'b2b' : 'b2c',
       name: values.fullName,
-      phone: values.phone,
+      phone: values.phone.replace(/[\s()-]/g, ''),
       email: values.email || null,
       business_name: isB2b ? values.business_name : null,
       gst_number: isB2b ? values.gst_number : null,
@@ -146,30 +130,12 @@ export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, onStartP
       pincode: values.pincode,
     }
 
-    // Persist or sync customer to backend database
     try {
-      const res = await storeCustomerApi.register(customerPayload)
-      if (res?.customer) {
-        values.id = res.customer.id
-        values.classification = res.customer.classification
-      }
-    } catch {
-      // Offline fallback: order can still be placed
+      await onPlaceOrder({ customer: customerPayload, paymentMethod })
+    } catch (failure) {
+      if (validation.server(form, failure)) return
+      notify({ type: 'error', title: 'Unable to place order', message: Object.values(failure.errors ?? {}).flat()[0] || failure.message })
     }
-
-    const orderDetails = {
-      customer: {
-        ...values,
-        customer_type: isB2b ? 'b2b' : 'b2c',
-        business_name: isB2b ? values.business_name : null,
-        gst_number: isB2b ? values.gst_number : null,
-      },
-      total: subtotal,
-      paymentMethod,
-    }
-
-    if (paymentMethod === 'Cash on delivery') onPlaceOrder({ ...orderDetails, paymentStatus: 'Due on delivery' })
-    else onStartPayment(orderDetails)
   }
 
   if (!items.length) return <main className="grid min-h-[60vh] place-items-center bg-ivory px-5 py-16">
@@ -181,8 +147,8 @@ export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, onStartP
       <Breadcrumbs items={[{ label: 'Your bag', to: '/#products' }, { label: 'Checkout' }]} />
       <h1 className="text-[30px] font-semibold tracking-[-0.04em] text-earth-900 sm:text-[38px]">Checkout</h1>
       <p className="mt-2 text-sm text-earth-500">A few details and your order is on its way.</p>
-      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_390px] lg:gap-8">
-        <form noValidate onSubmit={submit} className="rounded-2xl border border-earth-200/80 bg-paper p-5 shadow-sm sm:p-7">
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(330px,36%)] lg:gap-8">
+        <form {...validation.formProps} onSubmit={submit} className="rounded-2xl border border-earth-200/80 bg-paper p-5 shadow-sm sm:p-7">
           <div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-olive-50 text-olive-600"><Truck size={18} /></span><div><h2 className="text-sm font-semibold text-earth-900">Delivery &amp; Customer Information</h2><p className="mt-0.5 text-caption text-earth-500">B2C Retail or B2B Business with GST invoice</p></div></div>
 
           {/* B2B Toggle */}
@@ -191,7 +157,7 @@ export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, onStartP
               <input
                 type="checkbox"
                 checked={isB2b}
-                onChange={(e) => setIsB2b(e.target.checked)}
+                onChange={(e) => { validation.reset(); setIsB2b(e.target.checked) }}
                 className="h-4 w-4 rounded accent-olive-600"
               />
               <span className="text-xs font-semibold text-earth-800 flex items-center gap-1.5">
@@ -203,49 +169,49 @@ export function CheckoutPage({ items, subtotal, customer, onPlaceOrder, onStartP
               <div className="mt-3.5 grid gap-3 sm:grid-cols-2 pt-3 border-t border-olive-100">
                 <label className="block">
                   <span className="mb-1 block text-meta font-medium text-earth-700">Firm / Business / Shop Name <span className="text-rose-500">*</span></span>
-                  <input
+                  <input required {...validation.field('business_name')}
                     type="text"
                     value={values.business_name ?? ''}
                     onChange={(e) => {
                       setValues((curr) => ({ ...curr, business_name: e.target.value }))
-                      setErrors((curr) => ({ ...curr, business_name: undefined }))
                     }}
                     placeholder="e.g. Apex Electronics &amp; Spares"
                     className="h-10 w-full rounded-xl border border-earth-200 bg-paper px-3 text-xs outline-none focus:border-olive-500"
                   />
-                  {errors.business_name && <span className="mt-1 block text-caption text-rose-600">{errors.business_name}</span>}
+                  {validation.error('business_name')}
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-meta font-medium text-earth-700">GSTIN / GST Number (Optional)</span>
-                  <input
+                  <input {...validation.field('gst_number')}
                     type="text"
                     value={values.gst_number ?? ''}
                     onChange={(e) => setValues((curr) => ({ ...curr, gst_number: e.target.value.toUpperCase() }))}
                     placeholder="e.g. 07AAAAA0000A1Z5"
                     className="h-10 w-full rounded-xl border border-earth-200 bg-paper px-3 text-xs outline-none focus:border-olive-500 uppercase"
                   />
+                  {validation.error('gst_number')}
                 </label>
               </div>
             )}
           </div>
 
           <div className="mt-5 grid gap-x-4 gap-y-4 sm:grid-cols-2">
-            {fields.map(({ name, label, placeholder, type = 'text', autoComplete, wide }) => <label key={name} className={`block ${wide ? 'sm:col-span-2' : ''}`}><span className="mb-1.5 block text-meta font-medium text-earth-700">{label}<span className="ml-0.5 text-rose-500">*</span></span><input type={type} inputMode={name === 'phone' || name === 'pincode' ? 'tel' : undefined} autoComplete={autoComplete} value={values[name] ?? ''} onChange={(event) => { setValues((current) => ({ ...current, [name]: event.target.value })); setErrors((current) => ({ ...current, [name]: undefined })) }} placeholder={placeholder} aria-invalid={Boolean(errors[name])} className={`h-11 w-full rounded-xl border px-3.5 text-sm text-earth-800 outline-none transition placeholder:text-earth-400 focus:ring-2 ${errors[name] ? 'border-rose-300 focus:border-rose-400 focus:ring-rose-100' : 'border-earth-200 focus:border-olive-500 focus:ring-olive-100'}`} />{errors[name] && <span className="mt-1 block text-caption text-rose-600">{errors[name]}</span>}</label>)}
+            {fields.map(({ name, label, placeholder, type = 'text', autoComplete, wide }) => <label key={name} className={`block ${wide ? 'sm:col-span-2' : ''}`}><span className="mb-1.5 block text-meta font-medium text-earth-700">{label}<span className="ml-0.5 text-rose-500">*</span></span><input {...validation.field(name)} required type={type} inputMode={name === 'pincode' || name === 'phone' ? 'numeric' : undefined} autoComplete={autoComplete} value={values[name] ?? ''} onChange={event => setValues(current => ({ ...current, [name]: event.target.value }))} placeholder={placeholder} className="h-11 w-full rounded-xl border border-earth-200 px-3.5 text-sm text-earth-800 outline-none focus:ring-2 focus:ring-olive-100" />{validation.error(name)}</label>)}
           </div>
           <fieldset className="mt-7">
             <legend className="text-xs font-semibold text-earth-800">Payment preference</legend>
             <div className="mt-3 grid gap-3">
-              {[{ label: 'Cash on delivery', description: 'Pay when your order arrives.' }, { label: 'UPI payment (demo)', description: 'Preview an online UPI payment flow. No money is collected.' }, { label: 'Card payment (demo)', description: 'Preview a card checkout flow. Do not enter card details.' }].map(({ label, description }) => <label key={label} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${paymentMethod === label ? 'border-olive-300 bg-olive-50/60 ring-1 ring-olive-100' : 'border-earth-200 hover:border-earth-300'}`}><input type="radio" name="paymentMethod" value={label} checked={paymentMethod === label} onChange={() => setPaymentMethod(label)} className="mt-0.5 accent-olive-600" /><span><span className="block text-meta font-semibold text-earth-800">{label}</span><span className="mt-1 block text-caption leading-4 text-earth-500">{description}</span></span></label>)}
+              {[{ label: 'Cash on delivery', description: 'Pay when your order arrives.' }, { label: 'Online payment', description: 'Pay securely through our payment provider using an available payment method.' }].map(({ label, description }) => <label key={label} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${paymentMethod === label ? 'border-olive-300 bg-olive-50/60 ring-1 ring-olive-100' : 'border-earth-200 hover:border-earth-300'}`}><input type="radio" name="paymentMethod" value={label} checked={paymentMethod === label} onChange={() => setPaymentMethod(label)} className="mt-0.5 accent-olive-600" /><span><span className="block text-meta font-semibold text-earth-800">{label}</span><span className="mt-1 block text-caption leading-4 text-earth-500">{description}</span></span></label>)}
             </div>
           </fieldset>
-          <div className="mt-7 rounded-xl border border-olive-100 bg-olive-50/60 p-4"><p className="flex items-center gap-2 text-xs font-semibold text-earth-800"><LockKeyhole size={15} className="text-olive-600" /> Safe demo checkout</p><p className="mt-1.5 text-meta leading-5 text-earth-500">Your details will be registered securely as a {isB2b ? 'B2B business' : 'B2C retail'} customer in our system.</p></div>
-          <button type="submit" className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-olive-600 text-sm font-semibold text-white shadow-md shadow-olive-600/15 transition hover:bg-olive-700 active:scale-[0.99] sm:w-auto sm:px-7">{paymentMethod === 'Cash on delivery' ? <><Check size={16} /> Place order</> : <><LockKeyhole size={16} /> Continue to demo payment</>}</button>
+          <div className="mt-7 rounded-xl border border-olive-100 bg-olive-50/60 p-4"><p className="flex items-center gap-2 text-xs font-semibold text-earth-800"><LockKeyhole size={15} className="text-olive-600" /> Secure checkout</p><p className="mt-1.5 text-meta leading-5 text-earth-500">Your order and payment will be saved to your signed-in account.</p></div>
+          <button type="submit" disabled={saving} aria-busy={saving} className="mt-6 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-olive-600 text-sm font-semibold text-white shadow-md shadow-olive-600/15 transition hover:bg-olive-700 active:scale-[0.99] sm:w-auto sm:px-7">{saving ? 'Placing order...' : paymentMethod === 'Cash on delivery' ? <><Check size={16} /> Place order</> : <><LockKeyhole size={16} /> Continue to payment</>}</button>
         </form>
         <aside className="rounded-2xl border border-earth-200/80 bg-paper p-5 shadow-sm sm:p-6 lg:sticky lg:top-28">
           <h2 className="text-sm font-semibold text-earth-900">Order summary <span className="ml-1 text-meta font-normal text-earth-400">({items.reduce((total, item) => total + item.quantity, 0)} items)</span></h2>
-          <div className="mt-4 max-h-[340px] space-y-4 overflow-y-auto pr-1">{items.map(({ product, quantity }) => <div key={product.id} className="flex gap-3"><div className="relative"><img src={imageUrl(product.image, 180)} alt="" className="h-[66px] w-[66px] rounded-xl bg-earth-100 object-cover" /><span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-earth-700 px-1 text-caption font-semibold text-white">{quantity}</span></div><div className="min-w-0 flex-1"><p className="text-caption font-bold tracking-wide text-olive-600">{product.brand.toUpperCase()} · {product.appliance.toUpperCase()}</p><p className="mt-1 line-clamp-2 text-meta font-semibold leading-4 text-earth-800">{product.name}</p><p className="mt-1 text-caption text-earth-500">₹{product.price.toLocaleString('en-IN')} each</p></div><p className="shrink-0 text-xs font-semibold text-earth-800">₹{(product.price * quantity).toLocaleString('en-IN')}</p></div>)}</div>
+          <div className="mt-4 max-h-[min(45dvh,340px)] space-y-4 overflow-y-auto py-2 pr-2">{items.map(({ product, quantity }) => <div key={product.id} className="flex gap-3"><div className="relative"><img src={imageUrl(product.image, 180)} alt="" className="h-[66px] w-[66px] rounded-xl bg-earth-100 object-cover" /><span className="absolute right-0 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-earth-700 px-1 text-caption font-semibold text-white">{quantity}</span></div><div className="min-w-0 flex-1"><p className="text-caption font-bold tracking-wide text-olive-600">{product.brand.toUpperCase()} · {product.appliance.toUpperCase()}</p><p className="mt-1 line-clamp-2 text-meta font-semibold leading-4 text-earth-800">{product.name}</p><p className="mt-1 text-caption text-earth-500">₹{product.price.toLocaleString('en-IN')} each</p></div><p className="shrink-0 text-xs font-semibold text-earth-800">₹{(product.price * quantity).toLocaleString('en-IN')}</p></div>)}</div>
           <div className="mt-5 space-y-3 border-t border-earth-100 pt-4 text-xs"><div className="flex justify-between text-earth-500"><span>Subtotal</span><span>₹{subtotal.toLocaleString('en-IN')}</span></div><div className="flex justify-between text-earth-500"><span>Delivery</span><span className="font-medium text-emerald-600">FREE</span></div><div className="flex justify-between border-t border-earth-100 pt-3 text-sm font-bold text-earth-900"><span>Total</span><span>₹{subtotal.toLocaleString('en-IN')}</span></div></div>
-          <p className="mt-4 flex items-center justify-center gap-1.5 text-caption text-earth-400"><ShieldCheck size={13} /> Safe and secure demo checkout</p>
+          <p className="mt-4 flex items-center justify-center gap-1.5 text-caption text-earth-400"><ShieldCheck size={13} /> Secure checkout</p>
         </aside>
       </div>
       <button onClick={() => navigate(-1)} className="mt-6 inline-flex items-center gap-2 text-xs font-medium text-earth-500 transition hover:text-olive-700"><ArrowLeft size={14} /> Back</button>
@@ -270,28 +236,11 @@ function formatDate(value) {
   return new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value))
 }
 
-function OrderSummaryCard({ order, expanded = false }) {
-  const steps = ['Order confirmed', 'Preparing order', 'Out for delivery', 'Delivered']
-  return <article className="rounded-2xl border border-earth-200/80 bg-paper p-5 shadow-sm sm:p-6">
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div><p className="text-caption font-bold tracking-wider text-olive-600">ORDER {order.id}</p><h3 className="mt-1 text-sm font-semibold text-earth-900">{order.items.length} {order.items.length === 1 ? 'product' : 'products'} · ₹{order.total.toLocaleString('en-IN')}</h3><p className="mt-1 text-caption text-earth-500">Placed {formatDate(order.createdAt)}</p></div>
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-olive-50 px-3 py-1.5 text-caption font-semibold text-olive-700"><Clock3 size={12} /> {order.status}</span>
-    </div>
-    {expanded && <div className="mt-5 rounded-xl bg-earth-50 p-4">
-      <div className="flex items-center justify-between gap-2">
-        {steps.map((step, index) => <div key={step} className="flex flex-1 flex-col items-center text-center">
-          <span className={`grid h-7 w-7 place-items-center rounded-full ${index === 0 ? 'bg-olive-600 text-white' : 'bg-paper text-earth-400 ring-1 ring-earth-200'}`}>{index === 0 ? <CircleCheck size={15} /> : <span className="text-caption font-semibold">{index + 1}</span>}</span>
-          <span className={`mt-2 text-[8px] leading-3 sm:text-caption ${index === 0 ? 'font-semibold text-olive-700' : 'text-earth-400'}`}>{step}</span>
-        </div>)}
-      </div>
-      <div className="mt-4 grid gap-2 border-t border-earth-200 pt-3 text-caption sm:grid-cols-2">
-        <p className="flex items-center gap-2 text-earth-600"><Wallet size={14} className="text-olive-600" /> Payment: <span className="font-semibold text-earth-800">{order.paymentStatus}</span></p>
-        <p className="flex items-center gap-2 text-earth-600"><Truck size={14} className="text-olive-600" /> Estimated delivery: <span className="font-semibold text-earth-800">{formatDate(order.estimatedDelivery)}</span></p>
-        {order.transactionId && <p className="flex items-center gap-2 text-earth-600 sm:col-span-2"><CreditCard size={14} className="text-olive-600" /> Demo transaction reference: <span className="font-mono font-semibold text-earth-800">{order.transactionId}</span></p>}
-      </div>
-      <p className="mt-3 rounded-lg border border-amber-100 bg-amber-50 px-3 py-2 text-caption leading-4 text-amber-800">Demo tracking: this order is saved in this browser. Live courier and payment updates are not connected.</p>
-      <div className="mt-4 divide-y divide-earth-200/70">{order.items.map(({ product, quantity }) => <div key={product.id} className="flex items-center justify-between gap-3 py-2.5"><Link to={`/products/${product.id}`} className="text-meta font-medium text-earth-700 transition hover:text-olive-700">{product.name}<span className="ml-1 text-earth-400">× {quantity}</span></Link><span className="shrink-0 text-meta font-semibold text-earth-800">₹{(product.price * quantity).toLocaleString('en-IN')}</span></div>)}</div>
-    </div>}
+function OrderSummaryCard({ order }) {
+  return <article className="rounded-2xl border border-earth-200 bg-paper p-6">
+    <div className="flex flex-wrap justify-between gap-3"><div><p className="font-semibold">Order #{order.id}</p><p className="mt-2 text-sm text-earth-500">{formatDate(order.createdAt)} · {order.items.reduce((sum, line) => sum + line.quantity, 0)} pieces</p></div><span className="capitalize">{order.status}</span></div>
+    <p className="mt-4">Total ₹{order.total.toLocaleString('en-IN')} · Payment {order.paymentStatus}</p>
+    <Link to={'/orders/' + order.id} className="mt-5 inline-block rounded-xl bg-olive-600 px-5 py-3 text-sm font-semibold text-white">View order and payment</Link>
   </article>
 }
 
@@ -301,6 +250,8 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
   const [customerType, setCustomerType] = useState('b2c')
   const [authValues, setAuthValues] = useState({
     fullName: '',
+    password: '',
+    password_confirmation: '',
     phone: '',
     email: '',
     business_name: '',
@@ -310,10 +261,10 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
     state: '',
     pincode: '',
   })
+  const validation = useFormValidation()
   const [authError, setAuthError] = useState('')
-  const [lookupResult, setLookupResult] = useState(null)
   const [submitting, setSubmitting] = useState(false)
-  const currentOrder = orders.find((order) => order.status !== 'Delivered')
+  const currentOrder = orders.find((order) => order.status !== 'delivered')
 
   const tabs = [
     { label: 'Current order', icon: Truck, count: currentOrder ? '1' : null },
@@ -322,122 +273,36 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
     { label: 'My profile', icon: UserRound, count: null },
   ]
 
-  // Check if customer exists by phone when phone changes (debounced check)
-  async function handlePhoneLookup(phone) {
-    if (phone.length < 10) {
-      setLookupResult(null)
-      return
-    }
-    try {
-      const res = await storeCustomerApi.lookup({ phone })
-      if (res.exists) {
-        setLookupResult({
-          isExisting: true,
-          customer: res.customer,
-          message: `Welcome back, ${res.customer.name}! We recognized your account as an Existing Customer.`,
-        })
-      } else {
-        setLookupResult({
-          isExisting: false,
-          customer: null,
-          message: 'New customer account. Fill out your details below to register.',
-        })
-      }
-    } catch {
-      // Ignore network errors in lookup
-    }
-  }
-
   async function submitAccount(event) {
     event.preventDefault()
     setAuthError('')
+    const form = event.currentTarget
+    if (!validation.validate(form)) return
     setSubmitting(true)
-
-    const phone = authValues.phone.trim()
-    if (!phone || phone.length < 10) {
-      setAuthError('Enter a valid 10-digit mobile phone number.')
-      setSubmitting(false)
-      return
-    }
-
-    if (authMode === 'create') {
-      const fullName = authValues.fullName.trim()
-      if (!fullName) {
-        setAuthError('Enter your full name.')
-        setSubmitting(false)
-        return
-      }
-
-      if (customerType === 'b2b' && !authValues.business_name.trim()) {
-        setAuthError('Firm or business name is required for B2B accounts.')
-        setSubmitting(false)
-        return
-      }
-
-      const payload = {
-        customer_type: customerType,
-        name: fullName,
-        phone,
-        email: authValues.email.trim() || null,
-        business_name: customerType === 'b2b' ? authValues.business_name.trim() : null,
-        gst_number: customerType === 'b2b' && authValues.gst_number ? authValues.gst_number.trim().toUpperCase() : null,
-        address_line1: authValues.address.trim() || null,
-        city: authValues.city.trim() || null,
-        state: authValues.state.trim() || null,
-        pincode: authValues.pincode.trim() || null,
-      }
-
-      try {
-        const res = await storeCustomerApi.register(payload)
-        const savedCustomer = res?.customer || {
-          fullName,
-          email: authValues.email,
-          phone,
-          customer_type: customerType,
-          classification: res?.is_new ? 'new' : 'existing',
-          business_name: payload.business_name,
-          gst_number: payload.gst_number,
-          address: payload.address_line1,
-          city: payload.city,
-          state: payload.state,
-          pincode: payload.pincode,
-        }
-        onCreateAccount({
-          ...savedCustomer,
-          fullName: savedCustomer.name || fullName,
-          address: savedCustomer.address_line1 || authValues.address,
-        })
-      } catch (err) {
-        setAuthError(err.message || 'Could not register customer account.')
-      } finally {
-        setSubmitting(false)
-      }
-      return
-    }
-
-    // Sign in flow: Lookup by phone or email
     try {
-      const res = await storeCustomerApi.lookup({ phone, email: authValues.email.trim() || null })
-      if (res?.exists && res?.customer) {
-        const existingCust = res.customer
-        onCreateAccount({
-          ...existingCust,
-          fullName: existingCust.name,
-          address: existingCust.address_line1,
+      const credentials = { email: authValues.email.trim(), password: authValues.password }
+      if (authMode === 'create') {
+        await onCreateAccount({
+          ...credentials, password_confirmation: authValues.password_confirmation,
+          name: authValues.fullName.trim(), phone: authValues.phone.trim(),
+          customer_type: customerType,
+          business_name: customerType === 'b2b' ? authValues.business_name.trim() : null,
+          gst_number: customerType === 'b2b' ? authValues.gst_number.trim() || null : null,
+          address_line1: authValues.address.trim() || null,
+          city: authValues.city.trim() || null, state: authValues.state.trim() || null,
+          pincode: authValues.pincode.trim() || null,
         })
-        setSubmitting(false)
+      } else {
+        await onSignIn(credentials)
+      }
+    } catch (error) {
+      if (validation.server(form, error)) return
+      if (error.status === 401) {
+        validation.server(form, { errors: { password: ['Email or password is incorrect.'] } })
         return
       }
-      if (!onSignIn(phone) && !onSignIn(authValues.email.trim())) {
-        setAuthError('No customer record found with that mobile number. Please register an account below.')
-      }
-    } catch {
-      if (!onSignIn(phone) && !onSignIn(authValues.email.trim())) {
-        setAuthError('Could not verify account. Please check your details.')
-      }
-    } finally {
-      setSubmitting(false)
-    }
+      setAuthError(Object.values(error.errors || {}).flat()[0] || error.message || 'Unable to sign in. Please try again.')
+    } finally { setSubmitting(false) }
   }
 
   if (!signedIn) return <motion.main initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid min-h-[65vh] place-items-center bg-ivory px-5 py-10 sm:px-8">
@@ -448,7 +313,7 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
       <p className="mt-2 text-xs leading-5 text-earth-500">
         {authMode === 'create'
           ? 'Register as a B2C retail buyer or B2B business / technician for appliances spares.'
-          : 'Enter your registered mobile phone number to access your account & orders.'}
+          : 'Sign in with your email and password to continue to checkout and view your orders.'}
       </p>
 
       {/* Customer Type Selector */}
@@ -456,14 +321,14 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
         <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl bg-earth-100 p-1">
           <button
             type="button"
-            onClick={() => setCustomerType('b2c')}
+            onClick={() => { validation.reset(); setCustomerType('b2c') }}
             className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${customerType === 'b2c' ? 'bg-paper text-olive-700 shadow-sm' : 'text-earth-600 hover:text-earth-900'}`}
           >
             <UserRound size={14} /> B2C Retail
           </button>
           <button
             type="button"
-            onClick={() => setCustomerType('b2b')}
+            onClick={() => { validation.reset(); setCustomerType('b2b') }}
             className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${customerType === 'b2b' ? 'bg-paper text-olive-700 shadow-sm' : 'text-earth-600 hover:text-earth-900'}`}
           >
             <Building2 size={14} /> B2B Business / GST
@@ -471,39 +336,35 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
         </div>
       )}
 
-      {/* Lookup Notification (New vs Existing) */}
-      {lookupResult && (
-        <div className={`mt-4 flex items-start gap-2 rounded-xl p-3 text-meta leading-5 ${lookupResult.isExisting ? 'border border-amber-200 bg-amber-50 text-amber-900' : 'border border-purple-200 bg-purple-50 text-purple-900'}`}>
-          {lookupResult.isExisting ? <UserCheck size={16} className="mt-0.5 shrink-0 text-amber-600" /> : <Sparkles size={16} className="mt-0.5 shrink-0 text-purple-600" />}
-          <div>
-            <strong className="block font-semibold">{lookupResult.isExisting ? '🔄 Recognized as Existing Customer' : '🆕 New Customer'}</strong>
-            <span>{lookupResult.message}</span>
-          </div>
-        </div>
-      )}
-
-      <form onSubmit={submitAccount} className="mt-5 space-y-3.5">
+      <form {...validation.formProps} onSubmit={submitAccount} className="mt-5 space-y-3.5">
         <label className="block">
-          <span className="mb-1 block text-meta font-medium text-earth-700">Mobile Phone Number <span className="text-rose-500">*</span></span>
-          <input
-            required
-            type="tel"
-            value={authValues.phone}
-            onChange={(e) => {
-              const val = e.target.value
-              setAuthValues((curr) => ({ ...curr, phone: val }))
-              handlePhoneLookup(val)
-            }}
-            placeholder="e.g. 9811234567"
-            className="h-11 w-full rounded-xl border border-earth-200 px-3.5 text-sm outline-none focus:border-olive-500 focus:ring-2 focus:ring-olive-100"
-          />
+          <span className="mb-1 block text-meta font-medium text-earth-700">Email address</span>
+          <input {...validation.field('email')} required type="email" autoComplete="username" value={authValues.email} onChange={e => setAuthValues(current => ({ ...current, email: e.target.value }))} className="h-11 w-full rounded-xl border border-earth-200 px-3.5 text-sm" />
+          {validation.error('email')}
         </label>
+        <label className="block">
+          <span className="mb-1 block text-meta font-medium text-earth-700">Password</span>
+          <input {...validation.field('password')} required type="password" minLength={authMode === 'create' ? 8 : undefined} autoComplete={authMode === 'create' ? 'new-password' : 'current-password'} value={authValues.password} onChange={e => setAuthValues(current => ({ ...current, password: e.target.value }))} className="h-11 w-full rounded-xl border border-earth-200 px-3.5 text-sm" />
+          {validation.error('password')}
+        </label>
+        {authMode === 'create' && <>
+          <label className="block">
+            <span className="mb-1 block text-meta font-medium text-earth-700">Confirm password</span>
+            <input {...validation.field('password_confirmation')} required type="password" minLength={8} autoComplete="new-password" value={authValues.password_confirmation} onChange={e => setAuthValues(current => ({ ...current, password_confirmation: e.target.value }))} className="h-11 w-full rounded-xl border border-earth-200 px-3.5 text-sm" />
+            {validation.error('password_confirmation')}
+          </label>
+          <label className="block">
+            <span className="mb-1 block text-meta font-medium text-earth-700">Mobile phone number</span>
+            <input {...validation.field('phone')} required type="tel" autoComplete="tel" placeholder="10-digit Indian mobile number" value={authValues.phone} onChange={e => setAuthValues(current => ({ ...current, phone: e.target.value }))} className="h-11 w-full rounded-xl border border-earth-200 px-3.5 text-sm" />
+            {validation.error('phone')}
+          </label>
+        </>}
 
         {authMode === 'create' && (
           <>
             <label className="block">
               <span className="mb-1 block text-meta font-medium text-earth-700">Full Name / Contact Person <span className="text-rose-500">*</span></span>
-              <input
+              <input {...validation.field('fullName')}
                 required
                 autoComplete="name"
                 value={authValues.fullName}
@@ -511,62 +372,55 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
                 placeholder="e.g. Rahul Sharma"
                 className="h-11 w-full rounded-xl border border-earth-200 px-3.5 text-sm outline-none focus:border-olive-500 focus:ring-2 focus:ring-olive-100"
               />
+              {validation.error('fullName')}
             </label>
 
             {customerType === 'b2b' && (
               <div className="space-y-3 rounded-xl border border-olive-100 bg-olive-50/50 p-3">
                 <label className="block">
                   <span className="mb-1 block text-meta font-medium text-earth-700">Firm / Business / Shop Name <span className="text-rose-500">*</span></span>
-                  <input
+                  <input {...validation.field('business_name')}
                     required
                     value={authValues.business_name}
                     onChange={(e) => setAuthValues((curr) => ({ ...curr, business_name: e.target.value }))}
                     placeholder="e.g. CoolTech Aircon &amp; Spares"
                     className="h-10 w-full rounded-lg border border-earth-200 bg-paper px-3 text-xs outline-none focus:border-olive-500"
                   />
+                  {validation.error('business_name')}
                 </label>
                 <label className="block">
                   <span className="mb-1 block text-meta font-medium text-earth-700">GSTIN / GST Number (Optional)</span>
-                  <input
+                  <input {...validation.field('gst_number')}
                     value={authValues.gst_number}
                     onChange={(e) => setAuthValues((curr) => ({ ...curr, gst_number: e.target.value.toUpperCase() }))}
                     placeholder="e.g. 07AAAAA0000A1Z5"
                     className="h-10 w-full rounded-lg border border-earth-200 bg-paper px-3 text-xs outline-none focus:border-olive-500 uppercase"
                   />
+                  {validation.error('gst_number')}
                 </label>
               </div>
             )}
 
-            <label className="block">
-              <span className="mb-1 block text-meta font-medium text-earth-700">Email Address (Optional)</span>
-              <input
-                type="email"
-                autoComplete="email"
-                value={authValues.email}
-                onChange={(e) => setAuthValues((curr) => ({ ...curr, email: e.target.value }))}
-                placeholder="you@example.com"
-                className="h-11 w-full rounded-xl border border-earth-200 px-3.5 text-sm outline-none focus:border-olive-500 focus:ring-2 focus:ring-olive-100"
-              />
-            </label>
-
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
                 <span className="mb-1 block text-meta font-medium text-earth-700">City</span>
-                <input
+                <input {...validation.field('city')}
                   value={authValues.city}
                   onChange={(e) => setAuthValues((curr) => ({ ...curr, city: e.target.value }))}
                   placeholder="e.g. Noida"
                   className="h-10 w-full rounded-lg border border-earth-200 px-3 text-xs outline-none focus:border-olive-500"
                 />
+                {validation.error('city')}
               </label>
               <label className="block">
                 <span className="mb-1 block text-meta font-medium text-earth-700">Pincode</span>
-                <input
+                <input {...validation.field('pincode')}
                   value={authValues.pincode}
                   onChange={(e) => setAuthValues((curr) => ({ ...curr, pincode: e.target.value }))}
                   placeholder="e.g. 201301"
                   className="h-10 w-full rounded-lg border border-earth-200 px-3 text-xs outline-none focus:border-olive-500"
                 />
+                {validation.error('pincode')}
               </label>
             </div>
           </>
@@ -578,15 +432,15 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
           disabled={submitting}
           className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-olive-600 text-sm font-semibold text-white transition hover:bg-olive-700 disabled:opacity-50"
         >
-          {submitting ? 'Connecting…' : authMode === 'create' ? 'Register Customer Account' : 'Sign In with Phone'} <ArrowRight size={15} />
+          {submitting ? 'Connecting…' : authMode === 'create' ? 'Register Customer Account' : 'Sign In'} <ArrowRight size={15} />
         </button>
       </form>
 
       <button
         onClick={() => {
+          validation.reset()
           setAuthMode((mode) => (mode === 'create' ? 'signin' : 'create'))
           setAuthError('')
-          setLookupResult(null)
         }}
         className="mt-4 w-full text-center text-meta font-medium text-olive-600 hover:text-olive-800"
       >
@@ -631,13 +485,13 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
       </div>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
-        {[{ label: 'Total orders', value: orders.length, icon: PackageCheck }, { label: 'Active orders', value: orders.filter((order) => order.status !== 'Delivered').length, icon: Truck }, { label: 'Items in cart', value: cart.reduce((count, item) => count + item.quantity, 0), icon: ShoppingBag }].map(({ label, value, icon: Icon }) => <div key={label} className="flex items-center gap-3 rounded-2xl border border-earth-200/80 bg-paper p-4 shadow-sm"><span className="grid h-10 w-10 place-items-center rounded-xl bg-olive-50 text-olive-600"><Icon size={19} /></span><div><p className="text-xl font-bold tracking-tight text-earth-900">{value}</p><p className="text-caption text-earth-500">{label}</p></div></div>)}
+        {[{ label: 'Total orders', value: orders.length, icon: PackageCheck }, { label: 'Active orders', value: orders.filter((order) => order.status !== 'delivered').length, icon: Truck }, { label: 'Items in cart', value: cart.reduce((count, item) => count + item.quantity, 0), icon: ShoppingBag }].map(({ label, value, icon: Icon }) => <div key={label} className="flex items-center gap-3 rounded-2xl border border-earth-200/80 bg-paper p-4 shadow-sm"><span className="grid h-10 w-10 place-items-center rounded-xl bg-olive-50 text-olive-600"><Icon size={19} /></span><div><p className="text-xl font-bold tracking-tight text-earth-900">{value}</p><p className="text-caption text-earth-500">{label}</p></div></div>)}
       </div>
 
-      <div className="mt-8 grid gap-5 lg:grid-cols-[235px_1fr] lg:items-start">
+      <div className="mt-8 grid gap-5 lg:grid-cols-[235px_minmax(0,1fr)] lg:items-start">
         <aside className="rounded-2xl border border-earth-200/80 bg-paper p-2.5 shadow-sm">
           <p className="px-3 pb-2 pt-2 text-caption font-bold tracking-[0.16em] text-earth-400">ACCOUNT MENU</p>
-          <nav aria-label="Account sections" className="grid grid-cols-2 gap-1 sm:grid-cols-4 lg:grid-cols-1">
+          <nav aria-label="Account sections" className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-1 md:grid-cols-4 lg:grid-cols-1">
             {tabs.map(({ label, icon: Icon, count }) => <button key={label} aria-current={activeTab === label ? 'page' : undefined} onClick={() => setActiveTab(label)} className={`flex items-center gap-2.5 rounded-xl px-3 py-3 text-left text-meta font-semibold transition ${activeTab === label ? 'bg-olive-50 text-olive-700 shadow-sm' : 'text-earth-600 hover:bg-earth-50 hover:text-earth-900'}`}><Icon size={16} className={activeTab === label ? 'text-olive-600' : 'text-earth-400'} /><span className="flex-1">{label}</span>{count && <span className={`grid h-5 min-w-5 place-items-center rounded-full px-1 text-caption ${activeTab === label ? 'bg-paper text-olive-700' : 'bg-earth-100 text-earth-600'}`}>{count}</span>}</button>)}
           </nav>
           <div className="mt-2 border-t border-earth-100 pt-2"><button onClick={onSignOut} className="flex w-full items-center gap-2.5 rounded-xl px-3 py-3 text-left text-meta font-semibold text-rose-600 transition hover:bg-rose-50"><LogOut size={16} /> Sign out</button></div>
@@ -649,11 +503,11 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
           {orders.length > 1 && <p className="text-meta text-earth-500">You have {orders.length - 1} earlier order{orders.length - 1 === 1 ? '' : 's'} in your history.</p>}
         </div>}
         {activeTab === 'Order history' && <div className="space-y-3">
-          {orders.length ? orders.map((order) => <OrderSummaryCard key={order.id} order={order} expanded />) : <div className="rounded-2xl border border-earth-200/80 bg-paper px-5 py-12 text-center shadow-sm"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-olive-50 text-olive-600"><History size={24} /></span><h2 className="mt-4 text-base font-semibold text-earth-900">Your order history starts here.</h2><p className="mt-2 text-xs text-earth-500">Completed demo checkouts will show here for this browser.</p><Link to="/#products" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-olive-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-olive-700">Shop products <ArrowRight size={14} /></Link></div>}
+          {orders.length ? orders.map((order) => <OrderSummaryCard key={order.id} order={order} expanded />) : <div className="rounded-2xl border border-earth-200/80 bg-paper px-5 py-12 text-center shadow-sm"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-olive-50 text-olive-600"><History size={24} /></span><h2 className="mt-4 text-base font-semibold text-earth-900">Your order history starts here.</h2><p className="mt-2 text-xs text-earth-500">Orders placed from this browser appear here.</p><Link to="/#products" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-olive-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-olive-700">Shop products <ArrowRight size={14} /></Link></div>}
         </div>}
         {activeTab === 'My cart' && <div className="rounded-2xl border border-earth-200/80 bg-paper p-5 shadow-sm sm:p-6">
           <div className="flex items-center justify-between"><div><h2 className="text-sm font-semibold text-earth-900">Your saved cart</h2><p className="mt-1 text-caption text-earth-500">Cart contents are saved in this browser.</p></div><span className="text-xs font-semibold text-earth-600">{cart.reduce((count, item) => count + item.quantity, 0)} items</span></div>
-          {cart.length ? <><div className="mt-4 divide-y divide-earth-100">{cart.map(({ product, quantity }) => <div key={product.id} className="flex items-center gap-3 py-4"><Link to={`/products/${product.id}`} className="shrink-0"><img src={imageUrl(product.image, 180)} alt="" className="h-[68px] w-[68px] rounded-xl bg-earth-100 object-cover" /></Link><div className="min-w-0 flex-1"><Link to={`/products/${product.id}`} className="text-meta font-semibold leading-5 text-earth-800 hover:text-olive-700">{product.name}</Link><p className="mt-1 text-caption text-earth-500">₹{product.price.toLocaleString('en-IN')} each</p></div><div className="flex items-center rounded-lg border border-earth-200"><button onClick={() => onQuantity(product.id, -1)} aria-label="Decrease quantity" className="grid h-8 w-8 place-items-center text-earth-600 hover:text-olive-600"><Minus size={13} /></button><span className="w-6 text-center text-meta font-semibold">{quantity}</span><button onClick={() => onQuantity(product.id, 1)} aria-label="Increase quantity" className="grid h-8 w-8 place-items-center text-earth-600 hover:text-olive-600"><Plus size={13} /></button></div><button onClick={() => onRemove(product.id)} className="px-1 text-caption text-rose-500 hover:text-rose-700">Remove</button></div>)}</div><div className="flex flex-col justify-between gap-4 border-t border-earth-100 pt-4 sm:flex-row sm:items-center"><p className="text-sm font-semibold text-earth-900">Subtotal · ₹{cart.reduce((total, item) => total + item.product.price * item.quantity, 0).toLocaleString('en-IN')}</p><Link to="/checkout" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-olive-600 px-5 text-xs font-semibold text-white transition hover:bg-olive-700">Go to checkout <ArrowRight size={14} /></Link></div></> : <div className="py-12 text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-olive-50 text-olive-600"><ShoppingBag size={24} /></span><h3 className="mt-4 text-sm font-semibold text-earth-900">Your cart is empty.</h3><p className="mt-2 text-xs text-earth-500">Products you add will be saved here.</p><Link to="/#products" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-olive-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-olive-700">Browse products <ArrowRight size={14} /></Link></div>}
+          {cart.length ? <><div className="mt-4 divide-y divide-earth-100">{cart.map(({ product, quantity }) => <div key={product.id} className="flex flex-wrap items-center gap-3 py-4"><Link to={`/products/${product.id}`} className="shrink-0"><img src={imageUrl(product.image, 180)} alt="" className="h-[68px] w-[68px] rounded-xl bg-earth-100 object-cover" /></Link><div className="min-w-0 flex-1 max-sm:basis-[calc(100%-5rem)]"><Link to={`/products/${product.id}`} className="text-meta font-semibold leading-5 text-earth-800 hover:text-olive-700">{product.name}</Link><p className="mt-1 text-caption text-earth-500">₹{product.price.toLocaleString('en-IN')} each</p></div><div className="flex items-center rounded-lg border border-earth-200"><button onClick={() => onQuantity(product.id, -1)} aria-label="Decrease quantity" className="grid h-11 w-11 place-items-center text-earth-600 hover:text-olive-600"><Minus size={13} /></button><span className="w-6 text-center text-meta font-semibold">{quantity}</span><button onClick={() => onQuantity(product.id, 1)} aria-label="Increase quantity" className="grid h-11 w-11 place-items-center text-earth-600 hover:text-olive-600"><Plus size={13} /></button></div><button onClick={() => onRemove(product.id)} className="min-h-11 px-1 text-caption text-rose-500 hover:text-rose-700">Remove</button></div>)}</div><div className="flex flex-col justify-between gap-4 border-t border-earth-100 pt-4 sm:flex-row sm:items-center"><p className="text-sm font-semibold text-earth-900">Subtotal · ₹{cart.reduce((total, item) => total + item.product.price * item.quantity, 0).toLocaleString('en-IN')}</p><Link to="/checkout" className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-olive-600 px-5 text-xs font-semibold text-white transition hover:bg-olive-700">Go to checkout <ArrowRight size={14} /></Link></div></> : <div className="py-12 text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-olive-50 text-olive-600"><ShoppingBag size={24} /></span><h3 className="mt-4 text-sm font-semibold text-earth-900">Your cart is empty.</h3><p className="mt-2 text-xs text-earth-500">Products you add will be saved here.</p><Link to="/#products" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-olive-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-olive-700">Browse products <ArrowRight size={14} /></Link></div>}
         </div>}
         {activeTab === 'My profile' && <div className="rounded-2xl border border-earth-200/80 bg-paper p-5 shadow-sm sm:p-6">
           <div className="flex items-center gap-3 border-b border-earth-100 pb-4">
