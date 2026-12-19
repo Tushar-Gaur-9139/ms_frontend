@@ -25,7 +25,7 @@ export function CatalogRail({ count, brands = false, children }) {
     const measure = () => setOverflow(row.scrollWidth > row.clientWidth + 1)
     const observer = new ResizeObserver(measure)
     observer.observe(row)
-    observer.observe(row.firstElementChild)
+    if (row.firstElementChild) observer.observe(row.firstElementChild)
     measure()
     return () => observer.disconnect()
   }, [count])
@@ -58,13 +58,13 @@ export function CatalogRail({ count, brands = false, children }) {
   }, [autoplay, step])
 
   return <div className={brands ? 'product-rail brand-rail' : 'product-rail'} role="region" aria-label={brands ? 'Brands' : 'Spare parts'} aria-roledescription="carousel">
-    {overflow && <button className="rail-prev" aria-label={'Previous ' + label} onClick={() => step(-1)}><ChevronLeft size={18} /></button>}
+    {(overflow || brands) && <button type="button" className="rail-prev" disabled={!overflow} aria-label={'Previous ' + label} onClick={() => step(-1)}><ChevronLeft size={18} /></button>}
     <div ref={track} className="product-track motion-safe:scroll-smooth"
       onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
       onPointerCancel={() => setHovered(false)}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
       {children}
     </div>
-    {overflow && <button className="rail-next" aria-label={'Next ' + label} onClick={() => step(1)}><ChevronRight size={18} /></button>}
+    {(overflow || brands) && <button type="button" className="rail-next" disabled={!overflow} aria-label={'Next ' + label} onClick={() => step(1)}><ChevronRight size={18} /></button>}
   </div>
 }

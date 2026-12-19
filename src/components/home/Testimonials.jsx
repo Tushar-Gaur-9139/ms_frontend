@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import SectionHeading from '../SectionHeading'
 import './testimonials.css'
 
-const previewReviews = import.meta.env.DEV ? [
+const sampleReviews = [
   { quote: 'Finally, a supplier who understands what a technician actually needs. Genuine boards and they arrive when promised.', name: 'Rohit Sharma', role: 'AC Technician · Jaipur' },
   { quote: 'Their team helped us identify a hard-to-find board for a washing machine. The right part arrived quickly and fit perfectly.', name: 'Amit Verma', role: 'Home Appliance Repair · Delhi' },
   { quote: 'Every board is properly packed and tested. We have been ordering from M.S. Enterprises for over four years now.', name: 'Sanjay Patel', role: 'Parts Wholesaler · Ahmedabad' },
@@ -15,10 +15,10 @@ const previewReviews = import.meta.env.DEV ? [
   { quote: 'The fridge door seal arrived without any folds. I left it flat overnight and fitted it the next morning.', name: 'Arun Menon', role: 'Refrigeration Technician · Bengaluru' },
   { quote: 'I searched for the model printed on our washing machine and found the inlet valve. I didn’t even know what the part was called.', name: 'Meera Joshi', role: 'Homeowner · Indore' },
   { quote: 'We ordered parts for three different jobs. The labels on the packets made it easy to hand each technician the right set.', name: 'Deepak Das', role: 'Repair Shop Owner · Kolkata' },
-] : []
+]
 
 function ReviewCard({ review }) {
-  return <figure className="flex w-[min(85vw,360px)] shrink-0 flex-col rounded-2xl border border-earth-200 bg-paper p-5 sm:p-6">
+  return <figure className="store-card flex w-[min(85vw,360px)] shrink-0 flex-col rounded-2xl border border-earth-200 bg-paper p-5 sm:p-6">
     <div aria-label="5 out of 5 stars" className="tracking-widest text-amber-500">★★★★★</div>
     <blockquote className="my-5 flex-1 text-sm leading-6 text-earth-600">“{review.quote}”</blockquote>
     <figcaption className="flex items-center gap-3 border-t border-earth-100 pt-4">
@@ -56,7 +56,7 @@ function useReviewCopies(count) {
   return { viewport, copies }
 }
 
-export default function Testimonials({ reviews = previewReviews }) {
+export default function Testimonials({ reviews = sampleReviews }) {
   const [paused, setPaused] = useState(false)
   const { viewport, copies } = useReviewCopies(reviews.length)
   return <section aria-label="Customer feedback" className="bg-paper py-12 sm:py-20">
@@ -64,7 +64,7 @@ export default function Testimonials({ reviews = previewReviews }) {
       <SectionHeading eyebrow="CUSTOMER FEEDBACK" title="Trusted on the ground." />
       {reviews.length > 0 ? (
         <div className="mb-5 flex items-center justify-between gap-3 text-meta text-earth-600">
-          <span>{reviews === previewReviews ? 'Preview · Sample reviews' : 'Customer reviews'}</span>
+          <span>{reviews === sampleReviews ? 'Sample reviews · For illustration only' : 'Customer reviews'}</span>
           <button className="inline-flex size-11 items-center justify-center rounded-full border border-earth-300"
             aria-label={paused ? 'Play reviews' : 'Pause reviews'} onClick={() => setPaused(!paused)}>
             {paused ? <Play size={16} /> : <Pause size={16} />}

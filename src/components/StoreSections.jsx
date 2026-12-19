@@ -2,7 +2,6 @@ import { motion, useInView } from 'framer-motion'
 import { ArrowRight, Headphones, PackageCheck, ShieldCheck, Truck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { imageUrl } from '../data/products'
 import useCatalog from '../data/useCatalog'
 import ProductRail, { CatalogRail } from './home/ProductRail'
 import SectionHeading from './SectionHeading'
@@ -36,27 +35,30 @@ export function Stats() {
   </section>
 }
 
+function BrandImage({ logo, name }) {
+  const [failed, setFailed] = useState(false)
+  if (!logo || failed) return <span className="text-center text-2xl font-bold text-[#36401e]">{name}</span>
+  return <img src={logo} alt="" loading="lazy" onError={() => setFailed(true)}
+    className="size-full object-contain motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-105" />
+}
+
 export function Categories({ onSelect }) {
   const { categories, loading, error } = useCatalog()
-  return <section id="categories" className="scroll-mt-24 border-b border-earth-100 bg-paper px-5 py-10 sm:px-8 lg:px-12">
-    <div className="mx-auto max-w-[1680px]">
-      <h2 className="mb-6 text-center text-3xl font-semibold tracking-tight sm:text-4xl" style={{ fontFamily: 'var(--ms-heading)' }}>
-        Shop by Brand
-        <span className="mx-auto mt-3 block h-0.5 w-12 bg-olive-400" />
-      </h2>
+  return <section id="categories" className="scroll-mt-24 border-b border-earth-100 bg-paper px-5 py-8 sm:px-8 lg:px-12">
+    <div className="brand-catalog">
+      <div className="brand-catalog-heading">
+        <h2>Shop by Brand</h2>
+        <p>Find the right parts for your brand.</p>
+      </div>
       {categories.length ? (
         <CatalogRail brands count={categories.length}>
-          {categories.map(({ name, image }) => (
-            <button key={name} onClick={() => onSelect({ brand: name })}
-              className="group min-w-0 snap-start rounded-xl text-left focus-visible:outline-offset-[-2px]">
-              <span className="block aspect-[4/3] overflow-hidden rounded-xl border border-earth-100 bg-white shadow-sm">
-                <img src={imageUrl(image, 640)} alt="" loading="lazy"
-                  onError={event => {
-                    if (!event.currentTarget.src.endsWith('/part-placeholder.svg')) event.currentTarget.src = '/part-placeholder.svg'
-                  }}
-                  className="size-full object-contain motion-safe:transition-transform motion-safe:duration-300 group-hover:scale-105" />
+          {categories.map(({ name, logo }) => (
+            <button key={name} aria-label={`Shop ${name}`} onClick={() => onSelect({ brand: name })}
+              className="store-card brand-card group">
+              <span className="brand-card-logo">
+                <BrandImage key={logo} logo={logo} name={name} />
               </span>
-              <span className="mt-3 block truncate text-base font-medium text-earth-900 group-hover:text-olive-700">{name}</span>
+              <span className="brand-card-caption"><span>{name}</span><ArrowRight size={15} aria-hidden="true" /></span>
             </button>
           ))}
         </CatalogRail>
@@ -94,7 +96,7 @@ export function FeaturedProducts({ products, filters, search, onSelect, onAdd })
         {loading && <p role="status">Loading spare parts…</p>}
         {!loading && !error && products.length === 0 && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="col-span-full rounded-2xl border border-dashed border-earth-300 bg-paper py-16 text-center"><p className="text-sm font-semibold text-earth-800">No parts found just yet.</p><p className="mt-1 text-xs text-earth-500">Try another brand, appliance, or search term.</p></motion.div>}
       </div>
-      <div className="mt-8 text-center"><Link to="/contact" className="inline-flex h-11 items-center gap-2 rounded-xl border border-earth-200 bg-paper px-5 text-xs font-semibold text-earth-700 transition hover:border-olive-200 hover:text-olive-700">Need help finding a part? <ArrowRight size={14} /></Link></div>
+      <div className="mt-8 text-center"><Link to="/contact" className="inline-flex h-11 items-center gap-2 rounded-xl border border-earth-200 bg-paper px-5 text-xs font-semibold text-earth-700 transition hover:border-olive-200 hover:text-olive-700">Browse all parts <ArrowRight size={14} /></Link></div>
     </div>
   </section>
 }
@@ -110,7 +112,7 @@ export function WhyUs() {
     <div className="mx-auto max-w-[1440px]">
       <SectionHeading align="center" eyebrow="THE M.S. ENTERPRISES DIFFERENCE" title="A supplier that shows up." description="Fifteen years in, we still believe trust is built one good part—and one good delivery—at a time." />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {benefits.map(({ icon: Icon, title, text }, index) => <motion.div key={title} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.08 }} whileHover={{ y: -4 }} className="rounded-2xl border border-earth-200/80 bg-paper p-5 transition-shadow hover:shadow-lg sm:p-6"><span className="grid h-11 w-11 place-items-center rounded-xl bg-olive-50 text-olive-600"><Icon size={21} /></span><h3 className="mt-5 text-sm font-semibold text-earth-900">{title}</h3><p className="mt-2 text-xs leading-5 text-earth-500">{text}</p></motion.div>)}
+        {benefits.map(({ icon: Icon, title, text }, index) => <motion.div key={title} initial={{ opacity: 0, y: 18 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.08 }} className="store-card rounded-2xl border border-earth-200/80 bg-paper p-5 transition-shadow hover:shadow-lg sm:p-6"><span className="grid h-11 w-11 place-items-center rounded-xl bg-olive-50 text-olive-600"><Icon size={21} /></span><h3 className="mt-5 text-sm font-semibold text-earth-900">{title}</h3><p className="mt-2 text-xs leading-5 text-earth-500">{text}</p></motion.div>)}
       </div>
     </div>
   </section>

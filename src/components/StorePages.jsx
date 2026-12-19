@@ -54,8 +54,8 @@ export function ProductPage({ onAdd, onBuyNow }) {
       <div className="mx-auto max-w-[1240px]">
         <Breadcrumbs items={[{ label: 'Products', to: '/#products' }, { label: product.brand, to: '/#categories' }, { label: product.name }]} />
         <div className="grid gap-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
-          <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.45 }} className="relative overflow-hidden rounded-[24px] border border-earth-200 bg-ivory shadow-[0_22px_60px_-35px_rgba(var(--store-ink-rgb),0.35)]">
-            <img src={imageUrl(product.image, 1100)} alt={product.name} className="h-[340px] w-full object-cover sm:h-[470px]" />
+          <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.45 }} className="store-card relative overflow-hidden rounded-[24px] border border-earth-200 bg-ivory shadow-[0_22px_60px_-35px_rgba(var(--store-ink-rgb),0.35)]">
+            <div className="store-card-media product-detail-media"><img src={imageUrl(product.image, 1100)} alt={product.name} className="store-card-image" /></div>
             {product.tag && <span className="absolute left-4 top-4 rounded-lg bg-paper/90 px-3 py-2 text-caption font-bold tracking-wider text-earth-700 shadow backdrop-blur">{product.tag}</span>}
           </motion.div>
           <div className="flex flex-col justify-center">
@@ -86,8 +86,8 @@ export function ProductPage({ onAdd, onBuyNow }) {
 }
 
 function RelatedProduct({ product, index }) {
-  return <motion.div initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.06 }} whileHover={{ y: -4 }} className="overflow-hidden rounded-2xl border border-earth-200 bg-paper shadow-sm transition-shadow hover:shadow-xl">
-    <Link to={`/products/${product.id}`} className="block"><img src={imageUrl(product.image, 440)} alt={product.name} loading="lazy" className="h-[155px] w-full object-cover transition-transform duration-500 hover:scale-105" /><div className="p-4"><p className="text-caption font-bold tracking-wider text-olive-600">{product.brand.toUpperCase()} · {product.appliance.toUpperCase()}</p><h3 className="mt-2 min-h-10 text-xs font-semibold leading-5 text-earth-800">{product.name}</h3><p className="mt-2 text-sm font-bold text-earth-900">₹{product.price.toLocaleString('en-IN')}</p></div></Link>
+  return <motion.div initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: index * 0.06 }} className="store-card overflow-hidden rounded-2xl border border-earth-200 bg-paper shadow-sm transition-shadow hover:shadow-xl">
+    <Link to={`/products/${product.id}`} className="block"><div className="store-card-media related-product-media"><img src={imageUrl(product.image, 440)} alt={product.name} loading="lazy" className="store-card-image" /></div><div className="p-4"><p className="text-caption font-bold tracking-wider text-olive-600">{product.brand.toUpperCase()} · {product.appliance.toUpperCase()}</p><h3 className="mt-2 min-h-10 text-xs font-semibold leading-5 text-earth-800">{product.name}</h3><p className="mt-2 text-sm font-bold text-earth-900">₹{product.price.toLocaleString('en-IN')}</p></div></Link>
   </motion.div>
 }
 
@@ -237,7 +237,7 @@ function formatDate(value) {
 }
 
 function OrderSummaryCard({ order }) {
-  return <article className="rounded-2xl border border-earth-200 bg-paper p-6">
+  return <article className="store-card rounded-2xl border border-earth-200 bg-paper p-6">
     <div className="flex flex-wrap justify-between gap-3"><div><p className="font-semibold">Order #{order.id}</p><p className="mt-2 text-sm text-earth-500">{formatDate(order.createdAt)} · {order.items.reduce((sum, line) => sum + line.quantity, 0)} pieces</p></div><span className="capitalize">{order.status}</span></div>
     <p className="mt-4">Total ₹{order.total.toLocaleString('en-IN')} · Payment {order.paymentStatus}</p>
     <Link to={'/orders/' + order.id} className="mt-5 inline-block rounded-xl bg-olive-600 px-5 py-3 text-sm font-semibold text-white">View order and payment</Link>
@@ -485,7 +485,7 @@ export function AccountPage({ cart, orders, customer, signedIn, onSignOut, onSig
       </div>
 
       <div className="mt-8 grid gap-3 sm:grid-cols-3">
-        {[{ label: 'Total orders', value: orders.length, icon: PackageCheck }, { label: 'Active orders', value: orders.filter((order) => order.status !== 'delivered').length, icon: Truck }, { label: 'Items in cart', value: cart.reduce((count, item) => count + item.quantity, 0), icon: ShoppingBag }].map(({ label, value, icon: Icon }) => <div key={label} className="flex items-center gap-3 rounded-2xl border border-earth-200/80 bg-paper p-4 shadow-sm"><span className="grid h-10 w-10 place-items-center rounded-xl bg-olive-50 text-olive-600"><Icon size={19} /></span><div><p className="text-xl font-bold tracking-tight text-earth-900">{value}</p><p className="text-caption text-earth-500">{label}</p></div></div>)}
+        {[{ label: 'Total orders', value: orders.length, icon: PackageCheck }, { label: 'Active orders', value: orders.filter((order) => order.status !== 'delivered').length, icon: Truck }, { label: 'Items in cart', value: cart.reduce((count, item) => count + item.quantity, 0), icon: ShoppingBag }].map(({ label, value, icon: Icon }) => <div key={label} className="store-card flex items-center gap-3 rounded-2xl border border-earth-200/80 bg-paper p-4 shadow-sm"><span className="grid h-10 w-10 place-items-center rounded-xl bg-olive-50 text-olive-600"><Icon size={19} /></span><div><p className="text-xl font-bold tracking-tight text-earth-900">{value}</p><p className="text-caption text-earth-500">{label}</p></div></div>)}
       </div>
 
       <div className="mt-8 grid gap-5 lg:grid-cols-[235px_minmax(0,1fr)] lg:items-start">

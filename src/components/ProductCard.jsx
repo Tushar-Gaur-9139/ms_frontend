@@ -19,14 +19,14 @@ export default function ProductCard({ product, onAdd }) {
   const category = product.partCategory !== product.name ? product.partCategory : null
   const path = '/products/' + product.id
 
-  return <article className="group flex min-w-0 snap-start flex-col overflow-hidden rounded-2xl border border-earth-200 bg-paper shadow-sm">
+  return <article className="store-card group flex min-w-0 snap-start flex-col overflow-hidden rounded-2xl border border-earth-200 bg-paper shadow-sm">
     <Link to={path} aria-label={'View ' + product.name}
-      className="relative block aspect-[17/11] overflow-hidden bg-white focus-visible:outline-offset-[-4px]">
+      className="store-card-media relative block aspect-[17/11] bg-white focus-visible:outline-offset-[-4px]">
       <img src={imageUrl(product.image, 720)} alt="" loading="lazy"
         onError={event => {
           if (!event.currentTarget.src.endsWith('/part-placeholder.svg')) event.currentTarget.src = '/part-placeholder.svg'
         }}
-        className="size-full object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105" />
+        className="store-card-image" />
       {product.tag && <span className="absolute left-3 top-3 rounded-md bg-paper px-2.5 py-1.5 text-caption font-bold uppercase tracking-widest text-earth-800 shadow-sm">{product.tag}</span>}
     </Link>
     <div className="flex flex-1 flex-col p-4 xl:p-[18px]">

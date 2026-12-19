@@ -6,6 +6,7 @@ const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
 
 export function CatalogProvider({ children }) {
   const [items, setItems] = useState([])
+  const [heroItemId, setHeroItemId] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -18,11 +19,11 @@ export function CatalogProvider({ children }) {
         const data = await storeApiRequest('/api/v1/store/catalog', { signal: controller.signal, cache: 'no-store' })
         if (!controller.signal.aborted) {
           setItems(data.items)
+          setHeroItemId(data.hero_item_id == null ? null : String(data.hero_item_id))
           setError('')
         }
       } catch {
         if (!controller.signal.aborted) {
-          setItems([])
           setError('Catalogue is temporarily unavailable. Please try again shortly.')
         }
       } finally {
@@ -49,13 +50,15 @@ export function CatalogProvider({ children }) {
       image: item.img?.startsWith('/api/') ? `${apiBase}${item.img}` : item.img,
       tag: item.quantity === 0 ? 'OUT OF STOCK' : null,
     }))
+    const logos = new Map(items.map(({ brand }) => [brand?.name, brand?.logo]))
     const categories = [...new Set(products.map(item => item.brand))].map(name => ({
       name, short: name.toUpperCase(), description: `Spare parts for ${name}`,
-      image: products.find(item => item.brand === name)?.image,
+      logo: logos.get(name)?.startsWith('/') ? apiBase + logos.get(name) : logos.get(name),
       appliances: [...new Set(products.filter(item => item.brand === name).map(item => item.appliance))].map(name => ({ name })),
     }))
-    return { products, categories, loading, error }
-  }, [items, loading, error])
+    const heroProduct = products.find(product => product.id === heroItemId && product.image) ?? null
+    return { products, categories, heroProduct, loading, error }
+  }, [items, heroItemId, loading, error])
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>
 }
 

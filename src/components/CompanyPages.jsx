@@ -56,7 +56,7 @@ function QualityChecks() {
       <h2 id="checks-title" className="mt-3 text-center font-serif text-3xl sm:text-4xl">How we test top-load washing machine parts</h2>
       <div className="mt-10 grid gap-6 lg:grid-cols-3">
         {checks.map(({ title, copy, image }) => (
-          <article key={title} className="overflow-hidden rounded-xl border border-earth-200 bg-paper">
+          <article key={title} className="store-card overflow-hidden rounded-xl border border-earth-200 bg-paper">
             <img src={image} alt="" loading="lazy" className="aspect-[16/10] w-full bg-white object-contain p-4" />
             <div className="p-6">
               <h3 className="text-xl font-semibold text-olive-800">{title}</h3>
