@@ -1,8 +1,8 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion'
 import { BrowserRouter, matchPath, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import Navbar from './components/Navbar'
-import { storeAuthApi } from './lib/api'
+import { storeAuthApi, storeCartApi } from './lib/api'
 import Hero from './components/Hero'
 import { AboutPage, ContactPage } from './components/CompanyPages'
 import Footer from './components/Footer'
@@ -24,6 +24,28 @@ const ProductPage = lazy(() => import('./components/StorePages').then((module) =
 const STORAGE_KEYS = {
   cart: 'ms-enterprises-cart',
   theme: 'ms-enterprises-theme',
+}
+
+const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+
+function mapCartResponse(payload) {
+  const rows = Array.isArray(payload?.items) ? payload.items : []
+  return rows.map(({ product: item, quantity }) => ({
+    quantity: Number(quantity),
+    product: {
+      id: String(item.id),
+      name: item.name,
+      sku: item.sku,
+      model: item.model?.model_number ?? '',
+      brand: item.brand?.name ?? '',
+      appliance: item.product?.name ?? '',
+      partCategory: item.name,
+      price: Number(item.sell_price),
+      quantity: item.quantity,
+      image: item.img?.startsWith('/api/') ? `${apiBase}${item.img}` : item.img,
+      tag: item.quantity === 0 ? 'OUT OF STOCK' : null,
+    },
+  }))
 }
 
 function readStored(key, fallback) {
@@ -50,7 +72,7 @@ function HomePage({ products, filters, search, onBrowse, onFilter, onAdd }) {
 
 function StoreApp() {
   const { products: catalogue, error: catalogError } = useCatalog()
-  const [cart, setCart] = useState(() => readStored(STORAGE_KEYS.cart, []))
+  const [cart, setCart] = useState([])
   const [buyNow, setBuyNow] = useState(() => { try { return JSON.parse(sessionStorage.getItem('ms-buy-now') || 'null') } catch { return null } })
   const [customer, setCustomer] = useState(null)
   const [authReady, setAuthReady] = useState(false)
@@ -62,7 +84,6 @@ function StoreApp() {
   const [search, setSearch] = useState('')
   const [flight, setFlight] = useState(null)
   const [toasts, setToasts] = useState([])
-  const storageErrorNotified = useRef(false)
   const location = useLocation()
   const navigate = useNavigate()
   const { pathname } = location
@@ -146,15 +167,55 @@ function StoreApp() {
   }, [])
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart))
-    } catch {
-      if (!storageErrorNotified.current) {
-        storageErrorNotified.current = true
-        window.setTimeout(() => notify({ type: 'error', title: 'Could not save your session', message: 'Browser storage is unavailable. Your cart and order history may not persist after refreshing.' }), 0)
+    if (!authReady) return
+    let active = true
+    async function syncCart() {
+      const legacyItems = readStored(STORAGE_KEYS.cart, [])
+      const mergeLines = Array.isArray(legacyItems)
+        ? legacyItems
+            .map(line => ({ item_id: Number(line?.product?.id), quantity: Number(line?.quantity) }))
+            .filter(line => Number.isInteger(line.item_id) && line.item_id > 0 && Number.isInteger(line.quantity) && line.quantity > 0)
+        : []
+      let pendingBuyNow = null
+      try {
+        const stored = JSON.parse(sessionStorage.getItem('ms-buy-now') || 'null')
+        if (stored?.guestOrigin && !stored?.savedToCartQty && stored?.product?.id && Number(stored?.quantity) > 0) {
+          pendingBuyNow = stored
+          mergeLines.push({ item_id: Number(stored.product.id), quantity: Number(stored.quantity) })
+        }
+      } catch { /* ignore */ }
+      try {
+        const payload = customer?.id
+          ? await storeCartApi.merge(mergeLines)
+          : await storeCartApi.get()
+        if (!active) return
+        if (customer?.id && legacyItems.length) {
+          try { window.localStorage.removeItem(STORAGE_KEYS.cart) } catch { /* ignore */ }
+        }
+        if (customer?.id && pendingBuyNow) {
+          const updatedBuyNow = { ...pendingBuyNow, savedToCartQty: Number(pendingBuyNow.quantity) }
+          try { sessionStorage.setItem('ms-buy-now', JSON.stringify(updatedBuyNow)) } catch { /* ignore */ }
+          setBuyNow(updatedBuyNow)
+        }
+        setCart(mapCartResponse(payload))
+      } catch {
+        // Keep current UI state if sync temporarily fails
       }
     }
-  }, [accountSignedIn, cart, customer, notify])
+    syncCart()
+    const onFocus = () => {
+      if (document.visibilityState !== 'hidden') {
+        storeCartApi.get().then(payload => { if (active) setCart(mapCartResponse(payload)) }).catch(() => {})
+      }
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onFocus)
+    return () => {
+      active = false
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onFocus)
+    }
+  }, [authReady, customer?.id])
 
   const searchIndex = useMemo(() => catalogue.map(product => ({
     product,
@@ -173,28 +234,44 @@ function StoreApp() {
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0)
   const subtotal = cart.reduce((total, item) => total + item.product.price * item.quantity, 0)
 
-  function addToCart(product, button, quantity = 1) {
-    const liveProduct = catalogue.find(item => item.id === product.id)
-    if (!liveProduct || liveProduct.quantity < quantity + (cart.find(item => item.product.id === product.id)?.quantity ?? 0)) {
-      notify({ type: 'error', title: 'Part unavailable', message: 'This part is unavailable or has insufficient stock.' })
-      return
-    }
+  async function addToCart(product, button, quantity = 1) {
     const start = button?.getBoundingClientRect()
     const cartButton = [...document.querySelectorAll('[data-cart-target]')].find((element) => element.getClientRects().length > 0)
     const end = cartButton?.getBoundingClientRect()
-    setCart((items) => {
-      const existing = items.find((item) => item.product.id === product.id)
-      return existing
-        ? items.map((item) => item.product.id === product.id ? { ...item, quantity: item.quantity + quantity } : item)
-        : [...items, { product, quantity }]
-    })
-    if (start && end) setFlight({ id: `${product.id}-${Date.now()}`, image: product.image, x: start.left + start.width / 2, y: start.top + start.height / 2, endX: end.left + end.width / 2, endY: end.top + end.height / 2 })
-    notify({ type: 'success', title: 'Added to your cart', message: `${quantity} × ${product.name}` })
-    return true
+
+    try {
+      const payload = await storeCartApi.add(product.id, quantity)
+      setCart(mapCartResponse(payload))
+      if (start && end) setFlight({ id: `${product.id}-${Date.now()}`, image: product.image, x: start.left + start.width / 2, y: start.top + start.height / 2, endX: end.left + end.width / 2, endY: end.top + end.height / 2 })
+      notify({ type: 'success', title: 'Added to your cart', message: `${quantity} × ${product.name}` })
+      return true
+    } catch (failure) {
+      notify({ type: 'error', title: 'Part unavailable', message: failure.message || 'This part is unavailable or has insufficient stock.' })
+      return false
+    }
   }
 
-  function updateQuantity(id, amount) {
-    setCart((items) => items.map((item) => item.product.id === id ? { ...item, quantity: Math.min(item.quantity + amount, catalogue.find(product => product.id === id)?.quantity ?? 0) } : item).filter((item) => item.quantity > 0))
+  async function updateQuantity(id, amount) {
+    const currentLine = cart.find((item) => item.product.id === id)
+    if (!currentLine) return
+    const target = Math.max(0, currentLine.quantity + amount)
+    try {
+      const payload = await storeCartApi.update(id, target)
+      setCart(mapCartResponse(payload))
+    } catch (failure) {
+      notify({ type: 'error', title: 'Could not update cart', message: failure.message })
+    }
+  }
+
+  async function removeFromCart(id) {
+    const removed = cart.find((item) => item.product.id === id)
+    try {
+      const payload = await storeCartApi.remove(id)
+      setCart(mapCartResponse(payload))
+      if (removed) notify({ type: 'success', title: 'Removed from your cart', message: removed.product.name })
+    } catch (failure) {
+      notify({ type: 'error', title: 'Could not remove item', message: failure.message })
+    }
   }
 
   function browse(filtersToApply) {
@@ -217,14 +294,22 @@ function StoreApp() {
 
   function startBuyNow(product, button, quantity) {
     if (quantity > product.quantity) return
-    const line = { product, quantity }
+    const line = { product, quantity, guestOrigin: !accountSignedIn }
     sessionStorage.setItem('ms-buy-now', JSON.stringify(line))
     setBuyNow(line)
     navigate('/checkout?mode=buy_now')
   }
 
   async function placeOrder(details) {
-    if (!accountSignedIn) { navigate('/account?next=' + encodeURIComponent(location.pathname + location.search)); return }
+    if (!authReady) {
+      notify({ type: 'error', title: 'Checking account', message: 'Please wait a moment and try again.' })
+      return
+    }
+    if (!accountSignedIn) {
+      notify({ type: 'error', title: 'Register to continue', message: 'Create an account with a password to complete your payment. Your details are saved.' })
+      navigate('/account?next=' + encodeURIComponent(location.pathname + location.search))
+      return
+    }
     const order = await checkout({
       order_mode: buyNowCheckout ? 'buy_now' : 'cart',
       payment_preference: details.paymentMethod === 'Cash on delivery' ? 'cod' : 'online',
@@ -232,8 +317,19 @@ function StoreApp() {
       lines: checkoutItems.map(({ product, quantity }) => ({ item_id: Number(product.id), quantity, unit_price: product.price.toFixed(2) })),
     })
     if (!order) return
-    if (buyNowCheckout) { setBuyNow(null); sessionStorage.removeItem('ms-buy-now') }
-    else setCart([])
+    sessionStorage.removeItem('ms-checkout-draft')
+    if (buyNowCheckout) {
+      const autoSavedQty = Number(buyNow?.savedToCartQty || 0)
+      const buyNowItemId = buyNow?.product?.id
+      setBuyNow(null)
+      sessionStorage.removeItem('ms-buy-now')
+      if (autoSavedQty > 0 && buyNowItemId) {
+        const currentQty = cart.find(item => item.product.id === buyNowItemId)?.quantity ?? autoSavedQty
+        storeCartApi.update(buyNowItemId, Math.max(0, currentQty - autoSavedQty))
+          .then(payload => setCart(mapCartResponse(payload)))
+          .catch(() => {})
+      }
+    } else setCart([])
     navigate('/orders/' + order.id)
     if (order.status !== 'pending_payment') notify({ type: 'success', title: 'Order placed', message: 'Order #' + order.id + ' has been received.' })
     if (details.paymentMethod !== 'Cash on delivery') {
@@ -257,10 +353,19 @@ function StoreApp() {
     notify({ type: 'success', title: 'Account created', message: 'You can now continue to checkout.' })
   }
 
+  async function updateProfile(details) {
+    const result = await storeAuthApi.updateProfile(details)
+    setCustomer({ ...result.customer, fullName: result.customer.name, address: result.customer.address_line1 })
+    notify({ type: 'success', title: 'Profile updated', message: 'Your profile changes have been saved.' })
+    return result
+  }
+
   async function signOutAccount() {
     try {
       await storeAuthApi.logout()
       setCustomer(null)
+      setCart([])
+      try { window.localStorage.removeItem(STORAGE_KEYS.cart) } catch { /* ignore */ }
       navigate('/account')
     } catch (error) { notify({ type: 'error', title: 'Could not sign out', message: error.message }) }
   }
@@ -273,7 +378,7 @@ function StoreApp() {
   return (
     <div className="min-h-screen bg-paper font-sans text-earth-900 selection:bg-olive-100 selection:text-olive-900">
       <>{catalogError && <p role="alert" className="bg-paper p-4 text-center text-earth-700">{catalogError}</p>}</>
-      <Navbar search={search} cartCount={cartCount} onCart={() => setCartOpen(true)} onSearch={searchProducts} onBrowse={browse} darkMode={darkMode} onToggleTheme={() => setDarkMode((current) => !current)} />
+      <Navbar customer={customer} onSignOut={signOutAccount} search={search} cartCount={cartCount} onCart={() => setCartOpen(true)} onSearch={searchProducts} onBrowse={browse} darkMode={darkMode} onToggleTheme={() => setDarkMode((current) => !current)} />
       <AnimatePresence mode="wait">
         <motion.div key={location.pathname} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.2 }}>
           <Suspense fallback={null}>
@@ -282,10 +387,10 @@ function StoreApp() {
               <Route path="/about" element={<AboutPage />} />
               <Route path="/contact" element={<ContactPage />} />
               <Route path="/products/:productId" element={<ProductPage onAdd={addToCart} onBuyNow={startBuyNow} />} />
-              <Route path="/checkout" element={protectedPage(<CheckoutPage items={checkoutItems} subtotal={checkoutTotal} customer={customer} onPlaceOrder={placeOrder} saving={checkoutSaving} notify={notify} />)} />
-              <Route path="/orders" element={protectedPage(<StoreOrderPage orders={orders} onPay={pay} onRefreshPayment={refreshPayment} syncError={syncError} />)} />
-              <Route path="/orders/:orderId" element={protectedPage(<StoreOrderPage orders={orders} onPay={pay} onRefreshPayment={refreshPayment} syncError={syncError} />)} />
-              <Route path="/account" element={<AccountPage cart={cart} orders={orders} customer={customer} signedIn={accountSignedIn} onSignOut={signOutAccount} onSignIn={signInAccount} onCreateAccount={createAccount} onQuantity={updateQuantity} onRemove={(id) => setCart((items) => items.filter((item) => item.product.id !== id))} />} />
+              <Route path="/checkout" element={<CheckoutPage items={checkoutItems} subtotal={checkoutTotal} customer={customer} signedIn={accountSignedIn} authReady={authReady} onPlaceOrder={placeOrder} saving={checkoutSaving} notify={notify} />} />
+              <Route path="/orders" element={protectedPage(<StoreOrderPage orders={orders} customer={customer} cartCount={cartCount} onSignOut={signOutAccount} onPay={pay} onRefreshPayment={refreshPayment} syncError={syncError} />)} />
+              <Route path="/orders/:orderId" element={protectedPage(<StoreOrderPage orders={orders} customer={customer} cartCount={cartCount} onSignOut={signOutAccount} onPay={pay} onRefreshPayment={refreshPayment} syncError={syncError} />)} />
+              <Route path="/account" element={<AccountPage cart={cart} orders={orders} customer={customer} signedIn={accountSignedIn} onSignOut={signOutAccount} onSignIn={signInAccount} onCreateAccount={createAccount} onUpdateProfile={updateProfile} onQuantity={updateQuantity} onRemove={removeFromCart} />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
@@ -300,11 +405,7 @@ function StoreApp() {
         items={cart}
         subtotal={subtotal}
         onQuantity={updateQuantity}
-        onRemove={(id) => {
-          const removed = cart.find((item) => item.product.id === id)
-          setCart((items) => items.filter((item) => item.product.id !== id))
-          if (removed) notify({ type: 'success', title: 'Removed from your cart', message: removed.product.name })
-        }}
+        onRemove={removeFromCart}
         onCheckout={() => { setCartOpen(false); navigate('/checkout') }}
       />
       <ToastViewport toasts={toasts} onDismiss={(id) => setToasts((current) => current.filter((item) => item.id !== id))} />

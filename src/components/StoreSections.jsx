@@ -1,9 +1,9 @@
 import { motion, useInView } from 'framer-motion'
-import { ArrowRight, Headphones, PackageCheck, ShieldCheck, Truck } from 'lucide-react'
+import { Headphones, PackageCheck, ShieldCheck, Truck } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import useCatalog from '../data/useCatalog'
-import ProductRail, { CatalogRail } from './home/ProductRail'
+import { CatalogRail } from './home/ProductRail'
+import ProductCard from './ProductCard'
 import SectionHeading from './SectionHeading'
 
 function CountUp({ value, suffix = '' }) {
@@ -43,22 +43,22 @@ function BrandImage({ logo, name }) {
 }
 
 export function Categories({ onSelect }) {
-  const { categories, loading, error } = useCatalog()
+  const { brands, loading, error } = useCatalog()
   return <section id="categories" className="scroll-mt-24 border-b border-earth-100 bg-paper px-5 py-8 sm:px-8 lg:px-12">
     <div className="brand-catalog">
       <div className="brand-catalog-heading">
         <h2>Shop by Brand</h2>
         <p>Find the right parts for your brand.</p>
       </div>
-      {categories.length ? (
-        <CatalogRail brands count={categories.length}>
-          {categories.map(({ name, logo }) => (
-            <button key={name} aria-label={`Shop ${name}`} onClick={() => onSelect({ brand: name })}
+      {brands.length ? (
+        <CatalogRail brands count={brands.length}>
+          {brands.map(({ id, name, logo }) => (
+            <button key={id ?? name} aria-label={`Shop ${name}`} onClick={() => onSelect({ brand: name })}
               className="store-card brand-card group">
               <span className="brand-card-logo">
                 <BrandImage key={logo} logo={logo} name={name} />
               </span>
-              <span className="brand-card-caption"><span>{name}</span><ArrowRight size={15} aria-hidden="true" /></span>
+              {/* <span className="brand-card-caption"><span>{name}</span><ArrowRight size={15} aria-hidden="true" /></span> */}
             </button>
           ))}
         </CatalogRail>
@@ -92,11 +92,16 @@ export function FeaturedProducts({ products, filters, search, onSelect, onAdd })
         {['All parts', ...parts].map((name) => { const value = name === 'All parts' ? 'All' : name; return <button key={name} onClick={() => onSelect({ ...filters, part: value })} className={`rounded-full px-3 py-1.5 text-caption transition ${filters.part === value ? 'bg-earth-200 font-semibold text-earth-800' : 'text-earth-500 hover:bg-paper hover:text-earth-800'}`}>{name}</button> })}
       </div>}
       <div className="mt-3">
-        {products.length > 0 && <ProductRail key={JSON.stringify([search, filters.brand, filters.appliance, filters.part])} products={products} onAdd={onAdd} />}
+        {products.length > 0 && (
+          <div className="grid grid-cols-1 gap-5 py-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} onAdd={onAdd} />
+            ))}
+          </div>
+        )}
         {loading && <p role="status">Loading spare parts…</p>}
         {!loading && !error && products.length === 0 && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="col-span-full rounded-2xl border border-dashed border-earth-300 bg-paper py-16 text-center"><p className="text-sm font-semibold text-earth-800">No parts found just yet.</p><p className="mt-1 text-xs text-earth-500">Try another brand, appliance, or search term.</p></motion.div>}
       </div>
-      <div className="mt-8 text-center"><Link to="/contact" className="inline-flex h-11 items-center gap-2 rounded-xl border border-earth-200 bg-paper px-5 text-xs font-semibold text-earth-700 transition hover:border-olive-200 hover:text-olive-700">Browse all parts <ArrowRight size={14} /></Link></div>
     </div>
   </section>
 }

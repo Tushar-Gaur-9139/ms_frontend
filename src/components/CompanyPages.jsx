@@ -168,9 +168,11 @@ function ContactForm() {
         </label>
         <div id="query-length" className="mt-2 flex justify-between text-caption font-normal text-earth-600"><span>Minimum 10 characters</span><span>{count} / 1000</span></div>
       </div>
-      <button ref={submitButton} className="flex min-h-13 items-center justify-center gap-3 rounded-lg bg-olive-800 px-6 py-3 font-semibold text-white transition-colors hover:bg-olive-700 disabled:opacity-60 sm:col-span-2">
-        {status === 'sending' ? 'Sending…' : 'Send message'} <ArrowRight size={18} aria-hidden="true" />
-      </button>
+      <div className="flex justify-center sm:col-span-2">
+        <button ref={submitButton} className="flex min-h-13 w-full items-center justify-center gap-3 rounded-lg bg-olive-800 px-10 py-3 font-semibold text-white transition-colors hover:bg-olive-700 disabled:opacity-60 sm:w-auto">
+          {status === 'sending' ? 'Sending…' : 'Send message'} <ArrowRight size={18} aria-hidden="true" />
+        </button>
+      </div>
     </fieldset>
     <p role="status" className={'mt-4 text-sm empty:hidden ' + (status === 'error' ? 'text-red-600' : 'text-olive-700')}>{message}</p>
     <dialog ref={confirmation} aria-labelledby="contact-thanks" aria-describedby="contact-confirmation"

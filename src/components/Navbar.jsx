@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ChevronDown, Menu, Moon, Search, ShoppingBag, Sun, UserRound, X } from 'lucide-react'
+import { ChevronDown, FileText, HelpCircle, LogOut, Menu, Moon, Search, Settings, ShoppingBag, Sun, UserRound, X } from 'lucide-react'
 import { Link, NavLink } from 'react-router-dom'
 import BrandLogo from './BrandLogo'
 import CatalogMenu from './home/CatalogMenu'
@@ -86,7 +86,112 @@ function Navigation({ onBrowse }) {
   </nav>
 }
 
-export default function Navbar({ cartCount, onCart, search, onSearch, onBrowse, darkMode, onToggleTheme }) {
+function ProfileMenu({ customer, onSignOut }) {
+  const [open, setOpen] = useState(false)
+  const container = useRef(null)
+  const trigger = useRef(null)
+  const fullName = customer?.business_name || customer?.fullName || customer?.name || 'Customer'
+  const subtitle = customer?.email || customer?.phone || ''
+
+  useEffect(() => {
+    if (!open) return
+    function onOutside(event) {
+      if (container.current && !container.current.contains(event.target)) setOpen(false)
+    }
+    function onKey(event) {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        trigger.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', onOutside)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onOutside)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  return (
+    <div ref={container} className="relative">
+      <button
+        ref={trigger}
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
+        aria-label={`Account menu for ${fullName}`}
+        onClick={() => setOpen(current => !current)}
+        className={open ? 'bg-ivory text-olive-700' : ''}
+      >
+        <UserRound size={21} />
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-[calc(100%+10px)] z-50 w-64 overflow-hidden rounded-2xl border border-earth-200 bg-paper shadow-[0_18px_45px_-16px_rgba(var(--store-ink-rgb),0.28)]"
+        >
+          <div className="flex items-center gap-3 border-b border-earth-100 px-4 py-3.5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-earth-100 text-earth-600">
+              <UserRound size={19} />
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-earth-900">{fullName}</p>
+              {subtitle && <p className="mt-0.5 truncate text-[12px] text-earth-500">{subtitle}</p>}
+            </div>
+          </div>
+
+          <div className="py-1.5">
+            <Link
+              to="/account?tab=profile"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="!min-h-0 !w-full !justify-start gap-3 !rounded-none px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-earth-700 transition hover:bg-earth-50 hover:text-earth-950"
+            >
+              <Settings size={16} className="shrink-0 text-earth-400" />
+              Account settings
+            </Link>
+            <Link
+              to="/account?tab=orders"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="!min-h-0 !w-full !justify-start gap-3 !rounded-none px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-earth-700 transition hover:bg-earth-50 hover:text-earth-950"
+            >
+              <FileText size={16} className="shrink-0 text-earth-400" />
+              Order history
+            </Link>
+            <Link
+              to="/contact"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="!min-h-0 !w-full !justify-start gap-3 !rounded-none px-4 py-2.5 text-[12px] font-semibold uppercase tracking-[0.06em] text-earth-700 transition hover:bg-earth-50 hover:text-earth-950"
+            >
+              <HelpCircle size={16} className="shrink-0 text-earth-400" />
+              Help
+            </Link>
+          </div>
+
+          <div className="border-t border-earth-100 py-1.5">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onSignOut?.()
+              }}
+              className="!min-h-0 !w-full !justify-start gap-3 !rounded-none px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-[0.06em] text-earth-700 transition hover:bg-rose-50 hover:text-rose-700"
+            >
+              <LogOut size={16} className="shrink-0 text-earth-400" />
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function Navbar({ customer, onSignOut, cartCount, onCart, search, onSearch, onBrowse, darkMode, onToggleTheme }) {
   return <header className="store-header">
     <div className="store-bar">
       <Link to="/#home" className="store-logo" aria-label="M.S. Enterprises home"><BrandLogo compactOnMobile /></Link>
@@ -96,10 +201,14 @@ export default function Navbar({ cartCount, onCart, search, onSearch, onBrowse, 
         <button onClick={onToggleTheme} aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}>
           {darkMode ? <Sun size={20} /> : <Moon size={20} />}
         </button>
-        <Link to="/account" aria-label="Account and orders"><UserRound size={21} /></Link>
-        <button data-cart-target onClick={onCart} aria-label={`Open cart with ${cartCount} items`}>
+        <button data-cart-target onClick={onCart} aria-label={`Open cart with ${cartCount} items`} className="mr-1">
           <ShoppingBag size={20} /><span aria-hidden="true">{cartCount}</span>
         </button>
+        {customer ? (
+          <ProfileMenu customer={customer} onSignOut={onSignOut} />
+        ) : (
+          <Link to="/account" aria-label="Account and orders"><UserRound size={21} /></Link>
+        )}
       </div>
     </div>
   </header>

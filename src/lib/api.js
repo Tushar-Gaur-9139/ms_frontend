@@ -71,8 +71,18 @@ export async function storeApiRequest(path, options = {}) {
 
 export const storeAuthApi = {
   me: () => storeApiRequest('/api/v1/store/auth/me', { cache: 'no-store' }),
+  updateProfile: details => storeApiRequest('/api/v1/store/auth/me', { method: 'PUT', body: JSON.stringify(details) }),
   login: details => storeApiRequest('/api/v1/store/auth/login', { method: 'POST', body: JSON.stringify(details) }),
   register: details => storeApiRequest('/api/v1/store/auth/register', { method: 'POST', body: JSON.stringify(details) }),
   logout: () => storeApiRequest('/api/v1/store/auth/logout', { method: 'POST' }),
+}
+
+export const storeCartApi = {
+  get: () => storeApiRequest('/api/v1/store/cart', { cache: 'no-store' }),
+  add: (itemId, quantity = 1) => storeApiRequest('/api/v1/store/cart/items', { method: 'POST', body: JSON.stringify({ item_id: Number(itemId), quantity }) }),
+  update: (itemId, quantity) => storeApiRequest(`/api/v1/store/cart/items/${Number(itemId)}`, { method: 'PATCH', body: JSON.stringify({ quantity }) }),
+  remove: itemId => storeApiRequest(`/api/v1/store/cart/items/${Number(itemId)}`, { method: 'DELETE' }),
+  merge: items => storeApiRequest('/api/v1/store/cart/merge', { method: 'POST', body: JSON.stringify({ items }) }),
+  clear: () => storeApiRequest('/api/v1/store/cart', { method: 'DELETE' }),
 }
 

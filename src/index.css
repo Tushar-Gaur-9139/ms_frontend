@@ -302,10 +302,11 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   height: clamp(220px, 32dvh, 340px);
   border-radius: 12px;
 }
-.product-detail-media { height: 340px; }
+.product-detail-media { width: 100%; height: auto; aspect-ratio: 1 / 1; max-height: min(580px, 72svh); padding: 0; }
+.product-detail-media .store-card-image { inset: 0; width: 100%; height: 100%; }
 .related-product-media { height: 180px; }
 @media (min-width: 640px) {
-  .product-detail-media { height: 470px; }
+  .product-detail-media { max-height: min(580px, 72svh); }
 }
 
 .store-card {

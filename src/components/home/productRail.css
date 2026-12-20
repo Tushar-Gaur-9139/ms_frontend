@@ -42,20 +42,22 @@
 @media (min-width: 1024px) {
   .product-rail { --columns: 4; }
 }
-.brand-catalog { position: relative; max-width: 1120px; margin-inline: auto; }
+.brand-catalog { position: relative; max-width: 1200px; margin-inline: auto; }
 .brand-catalog-heading { margin-bottom: 20px; }
 .brand-catalog-heading h2 { margin: 0; color: var(--ms-ink); font: 650 clamp(24px, 2.5vw, 30px)/1.2 var(--ms-heading); letter-spacing: -.035em; }
 .brand-catalog-heading p { margin: 8px 0 0; color: var(--color-earth-500); font-size: 14px; line-height: 1.5; }
 .dark .brand-catalog-heading p { color: #aebdd0; }
-.brand-rail { --columns: 2; --gap: clamp(20px, 2.5vw, 32px); position: relative; margin-inline: 32px; }
+.brand-rail { --columns: 2; --gap: clamp(20px, 2.5vw, 32px); position: relative; margin-inline: 44px; }
 .brand-rail .product-track { padding: 12px 8px 16px; margin-inline: -8px; }
-.brand-rail > button { top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; box-shadow: 0 4px 14px rgba(var(--store-olive-rgb), .12); }
+.brand-rail .brand-viewport { overflow: hidden; margin-inline: -8px; padding-inline: 8px; }
+.brand-rail .brand-loop-track { overflow: visible; padding: 12px 0 16px; margin-inline: 0; scroll-snap-type: none; will-change: transform; }
+.brand-rail > button { top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; box-shadow: 0 4px 14px rgba(var(--store-olive-rgb), .12); }
 .brand-rail > button:disabled { opacity: .35; }
-.brand-rail > .rail-prev { left: -48px; right: auto; }
-.brand-rail > .rail-next { right: -48px; }
+.brand-rail > .rail-prev { left: -46px; right: auto; }
+.brand-rail > .rail-next { right: -46px; left: auto; }
 .brand-card { display: flex; flex-direction: column; gap: 12px; aspect-ratio: 1; min-width: 0; padding: 12px; scroll-snap-align: start; border: 1px solid var(--color-earth-200); border-radius: 14px; background: var(--color-paper); text-align: left; cursor: pointer; }
 .brand-card-logo { position: relative; display: grid; place-items: center; flex: 1; min-height: 0; overflow: hidden; border-radius: 8px; background: white; }
-.brand-card-logo img { position: absolute; inset: 12%; width: 76%; height: 76%; }
+.brand-card-logo img { position: absolute; inset: 7%; width: 86%; height: 86%; }
 .brand-card-logo > span { padding: 12px; font-size: 18px; }
 .brand-card-caption { display: flex; align-items: center; gap: 8px; color: var(--color-earth-900); font-size: 14px; line-height: 1.4; font-weight: 600; }
 .brand-card-caption > span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -64,5 +66,10 @@
 .dark .brand-card { border-color: #344253; }
 .dark .brand-card-caption { color: #f0f4f8; }
 .dark .brand-card-caption svg { color: #b8d48c; }
-@media (min-width: 640px) { .brand-rail { --columns: 3; } }
+@media (min-width: 640px) {
+  .brand-rail { --columns: 3; margin-inline: 64px; }
+  .brand-rail > button { width: 44px; height: 44px; }
+  .brand-rail > .rail-prev { left: -62px; }
+  .brand-rail > .rail-next { right: -62px; }
+}
 @media (min-width: 1024px) { .brand-rail { --columns: 5; } }
